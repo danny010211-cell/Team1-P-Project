@@ -1,0 +1,495 @@
+"""
+자외선 건강지도 - 로컬 서버
+- static/ 폴더의 웹페이지를 제공
+- 공공데이터포털 API를 서버에서 대신 호출(프록시)해 인증키를 브라우저에 노출하지 않고, CORS 문제를 피함
+- 자외선 이상 탐지(평년 대비) 계산
+
+실행:  python server.py   →  http://localhost:8000
+인증키: config.local.json 의 "serviceKey" 또는 환경변수 DATA_GO_KR_KEY
+"""
+import json
+import math
+import os
+import sys
+import threading
+import time
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+from anomaly import AnomalyDetector, record_history
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+STATIC = os.path.join(ROOT, "static")
+KST = timezone(timedelta(hours=9))
+PORT = int(os.environ.get("PORT", "8000"))
+# Render 등 클라우드에서는 외부 접속을 받아야 하므로 0.0.0.0, 내 컴퓨터에서는 127.0.0.1
+HOST = os.environ.get("HOST", "0.0.0.0" if os.environ.get("RENDER") else "127.0.0.1")
+
+
+def load_key():
+    key = os.environ.get("DATA_GO_KR_KEY")
+    if key:
+        return key
+    path = os.path.join(ROOT, "config.local.json")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            return json.load(f).get("serviceKey", "")
+    # 팀 저장소 방식: 이 폴더 또는 상위 폴더의 .env 파일 (DATA_GO_KR_KEY=...)
+    for env_path in (os.path.join(ROOT, ".env"), os.path.join(os.path.dirname(ROOT), ".env")):
+        if os.path.exists(env_path):
+            with open(env_path, encoding="utf-8-sig") as f:
+                for line in f:
+                    k, _, v = line.partition("=")
+                    if k.strip() == "DATA_GO_KR_KEY" and v.strip():
+                        return v.strip().strip('"').strip("'")
+    return ""
+
+
+SERVICE_KEY = load_key()
+
+# 17개 시도: 생활기상지수 지역코드(areaNo), 대표 지점 좌표, 기상청 격자(nx, ny), 심평원 지역명(lcName), 인구(만 명, 약 2024년 말 주민등록인구)
+REGIONS = [
+    {"areaNo": "1100000000", "name": "서울", "full": "서울특별시", "lat": 37.5665, "lon": 126.9780, "hira": "서울", "pop": 935},
+    {"areaNo": "2600000000", "name": "부산", "full": "부산광역시", "lat": 35.1796, "lon": 129.0756, "hira": "부산", "pop": 327},
+    {"areaNo": "2700000000", "name": "대구", "full": "대구광역시", "lat": 35.8714, "lon": 128.6014, "hira": "대구", "pop": 236},
+    {"areaNo": "2800000000", "name": "인천", "full": "인천광역시", "lat": 37.4563, "lon": 126.7052, "hira": "인천", "pop": 302},
+    {"areaNo": "2900000000", "name": "광주", "full": "광주광역시", "lat": 35.1595, "lon": 126.8526, "hira": "광주", "pop": 141},
+    {"areaNo": "3000000000", "name": "대전", "full": "대전광역시", "lat": 36.3504, "lon": 127.3845, "hira": "대전", "pop": 144},
+    {"areaNo": "3100000000", "name": "울산", "full": "울산광역시", "lat": 35.5384, "lon": 129.3114, "hira": "울산", "pop": 110},
+    {"areaNo": "3611000000", "name": "세종", "full": "세종특별자치시", "lat": 36.4800, "lon": 127.2890, "hira": "세종", "pop": 39},
+    {"areaNo": "4100000000", "name": "경기", "full": "경기도", "lat": 37.2636, "lon": 127.0286, "hira": "경기", "pop": 1369},
+    {"areaNo": "5100000000", "name": "강원", "full": "강원특별자치도", "lat": 37.8813, "lon": 127.7298, "hira": "강원", "pop": 151},
+    {"areaNo": "4300000000", "name": "충북", "full": "충청북도", "lat": 36.6424, "lon": 127.4890, "hira": "충북", "pop": 159},
+    {"areaNo": "4400000000", "name": "충남", "full": "충청남도", "lat": 36.6588, "lon": 126.6728, "hira": "충남", "pop": 213},
+    {"areaNo": "5200000000", "name": "전북", "full": "전북특별자치도", "lat": 35.8242, "lon": 127.1480, "hira": "전북", "pop": 173},
+    {"areaNo": "4600000000", "name": "전남", "full": "전라남도", "lat": 34.8161, "lon": 126.4629, "hira": "전남", "pop": 179},
+    {"areaNo": "4700000000", "name": "경북", "full": "경상북도", "lat": 36.5684, "lon": 128.7294, "hira": "경북", "pop": 254},
+    {"areaNo": "4800000000", "name": "경남", "full": "경상남도", "lat": 35.2383, "lon": 128.6925, "hira": "경남", "pop": 322},
+    {"areaNo": "5000000000", "name": "제주", "full": "제주특별자치도", "lat": 33.4996, "lon": 126.5312, "hira": "제주", "pop": 67},
+]
+REGION_BY_AREA = {r["areaNo"]: r for r in REGIONS}
+
+# 자외선 관련 질환 (심평원 상병코드)
+DISEASES = {
+    "L55": {"name": "일광화상", "sickType": "1"},
+    "L57": {"name": "만성 자외선 노출에 의한 피부변화", "sickType": "1"},
+    "C43": {"name": "피부의 악성 흑색종", "sickType": "1"},
+    "C44": {"name": "기타 피부암(기저·편평세포암 등)", "sickType": "1"},
+    "H25": {"name": "노년백내장", "sickType": "1"},
+    "H110": {"name": "군날개(익상편)", "sickType": "2"},
+}
+
+detector = AnomalyDetector(os.path.join(ROOT, "data", "uv_normals.json"))
+
+# ---------------------------------------------------------------- 공통 유틸
+_cache = {}
+_cache_lock = threading.Lock()
+
+
+def cached(key, ttl, fn):
+    now = time.time()
+    with _cache_lock:
+        hit = _cache.get(key)
+        if hit and now - hit[0] < ttl:
+            return hit[1]
+    value = fn()
+    with _cache_lock:
+        _cache[key] = (now, value)
+    return value
+
+
+def call_api(url, params, timeout=40, tries=2):
+    q = urllib.parse.urlencode({"serviceKey": SERVICE_KEY, **params})
+    req = urllib.request.Request(f"{url}?{q}", headers={"User-Agent": "uv-health-map/1.0"})
+    for attempt in range(tries):  # 공공데이터포털은 일시 오류가 잦아 재시도
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                text = resp.read().decode("utf-8")
+            data = json.loads(text)
+            break
+        except TimeoutError:
+            raise ApiError("TIMEOUT", "기관 서버 응답 시간 초과")
+        except (OSError, ValueError):
+            if attempt == tries - 1:
+                raise
+            time.sleep(0.8)
+    if str(data.get("response", {}).get("header", {}).get("resultCode")) == "99" and "pool" in text:
+        time.sleep(0.8)
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    header = data.get("response", {}).get("header", {})
+    code = str(header.get("resultCode", ""))
+    if code not in ("00", "0"):
+        raise ApiError(code, header.get("resultMsg", ""))
+    return data["response"].get("body", {})
+
+
+class ApiError(Exception):
+    def __init__(self, code, msg):
+        super().__init__(f"{code}: {msg}")
+        self.code = code
+
+
+def items_of(body):
+    items = body.get("items") or {}
+    if isinstance(items, str):
+        return []
+    item = items.get("item", [])
+    return item if isinstance(item, list) else [item]
+
+
+def now_kst():
+    return datetime.now(KST)
+
+
+# ---------------------------------------------------------------- 기상청: 생활기상지수(자외선지수) V5
+UV_URL = "https://apis.data.go.kr/1360000/LivingWthrIdxServiceV5/getUVIdxV5"
+
+
+def uv_issue_candidates():
+    """자외선지수는 06시, 18시 하루 2회 발표. 최신 발표시각부터 차례로 시도."""
+    n = now_kst()
+    cands = []
+    for back in range(0, 3):
+        day = (n - timedelta(days=back))
+        for hh in (18, 6):
+            t = day.replace(hour=hh, minute=0, second=0, microsecond=0)
+            if t + timedelta(minutes=20) <= n:
+                cands.append(t)
+    return cands[:3]
+
+
+def fetch_uv(area_no):
+    def load():
+        last_err = None
+        for issued in uv_issue_candidates():
+            try:
+                body = call_api(UV_URL, {"pageNo": 1, "numOfRows": 10, "dataType": "JSON",
+                                         "areaNo": area_no, "time": issued.strftime("%Y%m%d%H")})
+            except ApiError as e:
+                last_err = e
+                continue
+            items = items_of(body)
+            if not items:
+                continue
+            return parse_uv(items[0], issued)
+        raise last_err or ApiError("99", "자외선지수 자료 없음")
+
+    return cached(f"uv:{area_no}", 1800, load)
+
+
+def parse_uv(item, issued):
+    slots = []
+    for k, v in item.items():
+        if k.startswith("h") and k[1:].isdigit() and v not in ("", None):
+            t = issued + timedelta(hours=int(k[1:]))
+            slots.append({"time": t.strftime("%Y-%m-%dT%H:00"), "uvi": int(float(v))})
+    slots.sort(key=lambda s: s["time"])
+    today = now_kst().strftime("%Y-%m-%d")
+    tomorrow = (now_kst() + timedelta(days=1)).strftime("%Y-%m-%d")
+
+    def day_max(d):
+        vals = [s["uvi"] for s in slots if s["time"].startswith(d)]
+        return max(vals) if vals else None
+
+    return {
+        "issued": issued.strftime("%Y-%m-%dT%H:00"),
+        "slots": slots,
+        "todayMax": day_max(today),
+        "tomorrowMax": day_max(tomorrow),
+    }
+
+
+def uv_level(uvi):
+    if uvi is None:
+        return None
+    if uvi >= 11:
+        return "위험"
+    if uvi >= 8:
+        return "매우높음"
+    if uvi >= 6:
+        return "높음"
+    if uvi >= 3:
+        return "보통"
+    return "낮음"
+
+
+def region_summary(region):
+    """해당 시도 자료가 없으면(기상청 결측) 가장 가까운 시도의 자료로 대체하고 그 사실을 표시."""
+    order = sorted(REGIONS, key=lambda r: (r["lat"] - region["lat"]) ** 2 + (r["lon"] - region["lon"]) ** 2)
+    last = None
+    for src in order[:4]:
+        try:
+            uv = fetch_uv(src["areaNo"])
+        except ApiError as e:
+            last = e
+            continue
+        out = _summary(region, uv)
+        if src is not region:
+            out["fallbackFrom"] = src["name"]
+        else:
+            record_history(os.path.join(ROOT, "data", "uv_history.csv"), region["areaNo"],
+                           out["targetDay"], out["absolute"]["uvi"], uv["issued"])
+        return out
+    raise last
+
+
+def _summary(region, uv):
+    target_day = now_kst().strftime("%Y-%m-%d")
+    value = uv["todayMax"]
+    # 늦은 시각이라 오늘 자료가 끝났으면 내일 기준으로 표시
+    if value is None:
+        target_day = (now_kst() + timedelta(days=1)).strftime("%Y-%m-%d")
+        value = uv["tomorrowMax"]
+    anomaly = detector.evaluate(region["areaNo"], target_day, value)
+    return {
+        "region": region,
+        "uv": uv,
+        "targetDay": target_day,
+        "absolute": {"uvi": value, "level": uv_level(value)},
+        "anomaly": anomaly,
+    }
+
+
+# ---------------------------------------------------------------- 기상청: 단기예보 (적설·강수·하늘상태)
+VILAGE_URL = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst"
+
+
+def latlon_to_grid(lat, lon):
+    """기상청 단기예보 격자 변환 (Lambert Conformal Conic)."""
+    RE, GRID, SLAT1, SLAT2, OLON, OLAT, XO, YO = 6371.00877, 5.0, 30.0, 60.0, 126.0, 38.0, 43, 136
+    D = math.pi / 180.0
+    re = RE / GRID
+    slat1, slat2, olon, olat = SLAT1 * D, SLAT2 * D, OLON * D, OLAT * D
+    sn = math.log(math.cos(slat1) / math.cos(slat2)) / math.log(
+        math.tan(math.pi * 0.25 + slat2 * 0.5) / math.tan(math.pi * 0.25 + slat1 * 0.5))
+    sf = math.tan(math.pi * 0.25 + slat1 * 0.5) ** sn * math.cos(slat1) / sn
+    ro = re * sf / math.tan(math.pi * 0.25 + olat * 0.5) ** sn
+    ra = re * sf / math.tan(math.pi * 0.25 + lat * D * 0.5) ** sn
+    theta = lon * D - olon
+    if theta > math.pi:
+        theta -= 2 * math.pi
+    if theta < -math.pi:
+        theta += 2 * math.pi
+    theta *= sn
+    return int(ra * math.sin(theta) + XO + 0.5), int(ro - ra * math.cos(theta) + YO + 0.5)
+
+
+def vilage_base(n):
+    """단기예보 발표시각(02,05,...,23시, 발표 후 약 10분 뒤 제공) 중 가장 최근."""
+    t = n - timedelta(minutes=15)
+    hours = [2, 5, 8, 11, 14, 17, 20, 23]
+    cands = [h for h in hours if h <= t.hour]
+    if cands:
+        return t.strftime("%Y%m%d"), f"{cands[-1]:02d}00"
+    y = t - timedelta(days=1)
+    return y.strftime("%Y%m%d"), "2300"
+
+
+def parse_snow(v):
+    if not v or "없음" in v:
+        return 0.0
+    if "미만" in v:
+        return 0.5
+    try:
+        return float(v.replace("cm", "").replace("이상", "").strip())
+    except ValueError:
+        return 0.0
+
+
+def fetch_weather(lat, lon):
+    nx, ny = latlon_to_grid(lat, lon)
+
+    def load():
+        n = now_kst()
+        base_date, base_time = vilage_base(n)
+        body = call_api(VILAGE_URL, {"pageNo": 1, "numOfRows": 1000, "dataType": "JSON",
+                                     "base_date": base_date, "base_time": base_time, "nx": nx, "ny": ny})
+        items = items_of(body)
+        # 어제 02시 발표분: 어제~오늘 새벽의 적설 예보를 포함 → '적설 이후' 판단에 사용
+        y = (n - timedelta(days=1)).strftime("%Y%m%d")
+        try:
+            past = items_of(call_api(VILAGE_URL, {"pageNo": 1, "numOfRows": 1000, "dataType": "JSON",
+                                                  "base_date": y, "base_time": "0200", "nx": nx, "ny": ny}))
+        except Exception:
+            past = []
+        return summarize_weather(items, past, base_date + base_time, nx, ny)
+
+    return cached(f"wx:{nx},{ny}", 1800, load)
+
+
+def summarize_weather(items, past, base, nx, ny):
+    n = now_kst()
+    today = n.strftime("%Y%m%d")
+    hours = {}
+    for it in items:
+        key = it["fcstDate"] + it["fcstTime"]
+        hours.setdefault(key, {})[it["category"]] = it["fcstValue"]
+    today_hours = {k: v for k, v in hours.items() if k.startswith(today)}
+    sky_names = {"1": "맑음", "3": "구름많음", "4": "흐림"}
+    pty_names = {"0": "없음", "1": "비", "2": "비/눈", "3": "눈", "4": "소나기"}
+    noon = today_hours.get(today + "1200") or (next(iter(today_hours.values())) if today_hours else {})
+
+    def sum_snow(rows):
+        return round(sum(parse_snow(r.get("fcstValue")) for r in rows if r.get("category") == "SNO"), 1)
+
+    past_snow = sum_snow([r for r in past if r["fcstDate"] < today or int(r["fcstTime"]) <= n.hour * 100])
+    upcoming_snow = sum_snow([r for r in items if r["fcstDate"] == today])
+    tmps = [float(v["TMP"]) for v in today_hours.values() if "TMP" in v]
+    return {
+        "grid": {"nx": nx, "ny": ny},
+        "base": base,
+        "sky": sky_names.get(noon.get("SKY", ""), "-"),
+        "pty": pty_names.get(noon.get("PTY", ""), "-"),
+        "tmpMax": max(tmps) if tmps else None,
+        "tmpMin": min(tmps) if tmps else None,
+        "pop": noon.get("POP"),
+        "snow": {
+            "recentCm": past_snow,      # 어제~현재 예보 신적설 합
+            "todayCm": upcoming_snow,   # 오늘 예보 신적설 합
+            "likelyOnGround": past_snow >= 1.0 or upcoming_snow >= 1.0,
+        },
+    }
+
+
+# ---------------------------------------------------------------- 건강보험심사평가원: 질병정보서비스
+DISEASE_URL = "https://apis.data.go.kr/B551182/diseaseInfoService1"
+
+
+def fetch_disease(op, code, extra=None):
+    d = DISEASES.get(code)
+    if not d:
+        raise ApiError("400", "지원하지 않는 상병코드")
+
+    def load():
+        last = None
+        for year in range(now_kst().year - 1, now_kst().year - 4, -1):
+            params = {"pageNo": 1, "numOfRows": 100, "year": year, "sickCd": code,
+                      "sickType": d["sickType"], "medTp": 1, "_type": "json", **(extra or {})}
+            try:
+                items = items_of(call_api(f"{DISEASE_URL}/{op}", params))
+            except ApiError as e:
+                last = e
+                continue
+            if items:
+                return {"year": year, "code": code, "name": d["name"], "items": items}
+        raise last or ApiError("99", "질병 통계 없음")
+
+    return cached(f"dz:{op}:{code}", 86400, load)
+
+
+def disease_by_area(code):
+    res = fetch_disease("getDissByAreaStats1", code)
+    rows = []
+    for r in REGIONS:
+        match = next((i for i in res["items"] if str(i.get("lcName", "")).startswith(r["hira"][:2])), None)
+        cnt = int(match["ptntCnt"]) if match else None
+        rows.append({"areaNo": r["areaNo"], "name": r["name"], "patients": cnt,
+                     "per100k": round(cnt / (r["pop"] * 10000) * 100000, 1) if cnt is not None else None})
+    total = sum(x["patients"] or 0 for x in rows)
+    pop = sum(r["pop"] for r in REGIONS) * 10000
+    return {"year": res["year"], "code": code, "name": res["name"], "regions": rows,
+            "national": {"patients": total, "per100k": round(total / pop * 100000, 1)}}
+
+
+def disease_by_age(code):
+    res = fetch_disease("getDissByGenderAgeStats1", code, {"ageType": "AGE_10"})
+    return {"year": res["year"], "code": code, "name": res["name"],
+            "rows": [{"age": i.get("age"), "sex": i.get("sex"), "patients": int(i.get("ptntCnt", 0))} for i in res["items"]]}
+
+
+# ---------------------------------------------------------------- 건강보험심사평가원: 병원정보서비스 (피부과)
+HOSP_URL = "https://apis.data.go.kr/B551182/hospInfoServicev2/getHospBasisList"
+
+
+def fetch_hospitals(lat, lon, radius):
+    def load():
+        body = call_api(HOSP_URL, {"pageNo": 1, "numOfRows": 30, "dgsbjtCd": "14", "xPos": lon, "yPos": lat,
+                                   "radius": radius, "_type": "json"}, timeout=70, tries=1)
+        out = []
+        for h in items_of(body):
+            try:
+                out.append({"name": h.get("yadmNm"), "type": h.get("clCdNm"), "addr": h.get("addr"),
+                            "tel": h.get("telno"), "lat": float(h.get("YPos")), "lon": float(h.get("XPos")),
+                            "distance": round(float(h.get("distance", 0)))})
+            except (TypeError, ValueError):
+                continue
+        out.sort(key=lambda h: h["distance"])
+        return out
+
+    return cached(f"hosp:{lat:.3f},{lon:.3f},{radius}", 3600, load)
+
+
+# ---------------------------------------------------------------- HTTP 핸들러
+def nearest_region(lat, lon):
+    return min(REGIONS, key=lambda r: (r["lat"] - lat) ** 2 + ((r["lon"] - lon) * math.cos(math.radians(lat))) ** 2)
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *a, **kw):
+        super().__init__(*a, directory=STATIC, **kw)
+
+    def log_message(self, fmt, *args):
+        sys.stderr.write("[%s] %s\n" % (now_kst().strftime("%H:%M:%S"), fmt % args))
+
+    def send_json(self, obj, status=200):
+        data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        url = urllib.parse.urlparse(self.path)
+        if not url.path.startswith("/api/"):
+            return super().do_GET()
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
+        try:
+            if not SERVICE_KEY:
+                raise ApiError("KEY", "인증키가 없습니다. config.local.json 을 확인하세요.")
+            self.send_json(self.route(url.path, q))
+        except ApiError as e:
+            self.send_json({"error": str(e)}, 502)
+        except Exception as e:  # noqa: BLE001
+            self.send_json({"error": f"{type(e).__name__}: {e}"}, 500)
+
+    def route(self, path, q):
+        if path == "/api/meta":
+            return {"regions": REGIONS, "diseases": DISEASES, "normals": detector.meta(), "now": now_kst().isoformat()}
+        if path == "/api/overview":
+            with ThreadPoolExecutor(max_workers=6) as ex:
+                results = list(ex.map(lambda r: safe(region_summary, r), REGIONS))
+            return {"regions": results}
+        if path == "/api/region":
+            r = REGION_BY_AREA.get(q.get("areaNo", ""))
+            if not r:
+                r = nearest_region(float(q["lat"]), float(q["lon"]))
+            return region_summary(r)
+        if path == "/api/weather":
+            return fetch_weather(float(q["lat"]), float(q["lon"]))
+        if path == "/api/disease/area":
+            return disease_by_area(q.get("code", "L55"))
+        if path == "/api/disease/age":
+            return disease_by_age(q.get("code", "L55"))
+        if path == "/api/hospitals":
+            return {"items": fetch_hospitals(float(q["lat"]), float(q["lon"]), int(q.get("radius", 3000)))}
+        raise ApiError("404", "알 수 없는 경로")
+
+
+def safe(fn, region):
+    try:
+        return fn(region)
+    except Exception as e:  # noqa: BLE001
+        return {"region": region, "error": str(e)}
+
+
+if __name__ == "__main__":
+    if not SERVICE_KEY:
+        print("경고: 인증키가 없습니다. config.local.json 에 {\"serviceKey\": \"...\"} 를 넣어 주세요.")
+    print(f"자외선 건강지도: http://localhost:{PORT}  (bind {HOST})", flush=True)
+    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
