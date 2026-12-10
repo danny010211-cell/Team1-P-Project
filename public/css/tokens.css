@@ -1,0 +1,60 @@
+/* 디자인 토큰: 색상, 글꼴, 간격을 한 곳에서 관리합니다. */
+:root {
+  /* 기본 색 */
+  --ink: #16202d;
+  --ink-2: #47546a;
+  --ink-3: #6f7c90;
+  --paper: #f3f6fa;
+  --surface: #ffffff;
+  --line: #d9e1eb;
+  --line-strong: #b9c5d4;
+  --sky: #1d5bcc;
+  --sky-ink: #143f8f;
+  --sky-soft: #e5edfb;
+
+  /* 테스트 데이터 표시 색 (자외선 단계 색과 겹치지 않도록 청회색 사용) */
+  --sample: #4b5d78;
+  --sample-soft: #e8ecf3;
+
+  /* 자외선 지수 단계 색 (WHO·기상청 공통 5단계) */
+  --uv-low: #3ea72d;
+  --uv-mod: #f2c500;
+  --uv-high: #f18b00;
+  --uv-vhigh: #e0321a;
+  --uv-ext: #9a4fb0;
+
+  /* 상태 색 */
+  --alert: #c4291a;
+  --alert-soft: #fdecea;
+  --watch: #9a5b00;
+  --watch-soft: #fdf3e2;
+  --ok: #2b7a3d;
+  --ok-soft: #e8f5ea;
+
+  /* 글꼴 */
+  --font: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+    "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+
+  /* 글자 크기 단계 (1.25 비율) */
+  --fs-xs: 0.8125rem;
+  --fs-sm: 0.9rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.25rem;
+  --fs-xl: 1.5625rem;
+  --fs-2xl: 1.953rem;
+  --fs-display: clamp(4.5rem, 14vw, 8.5rem);
+
+  /* 간격 */
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.5rem;
+  --sp-6: 2rem;
+  --sp-7: 3rem;
+  --sp-8: 4.5rem;
+
+  --radius-sm: 6px;
+  --radius: 12px;
+  --max-width: 1160px;
+}
