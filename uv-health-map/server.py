@@ -30,9 +30,10 @@ HOST = os.environ.get("HOST", "0.0.0.0" if os.environ.get("RENDER") else "127.0.
 
 
 def load_key():
-    key = os.environ.get("DATA_GO_KR_KEY")
-    if key:
-        return key
+    # 이름 앞뒤 공백 등 입력 실수를 허용 (예: "DATA_GO_KR_KEY ")
+    for name, value in os.environ.items():
+        if name.strip() == "DATA_GO_KR_KEY" and value.strip():
+            return value.strip().strip('"').strip("'").strip()
     path = os.path.join(ROOT, "config.local.json")
     if os.path.exists(path):
         with open(path, encoding="utf-8") as f:
@@ -459,6 +460,16 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_json({"error": f"{type(e).__name__}: {e}"}, 500)
 
     def route(self, path, q):
+        if path == "/api/health":
+            # 배포 점검용: 키 전체는 보여주지 않고 길이·앞뒤 4자리만, 그리고 기상청 호출 결과 상태
+            k = SERVICE_KEY
+            probe = {}
+            try:
+                fetch_uv("1100000000")
+                probe = {"ok": True}
+            except Exception as e:  # noqa: BLE001
+                probe = {"ok": False, "error": str(e)}
+            return {"keyLength": len(k), "keyHead": k[:4], "keyTail": k[-4:], "kmaProbe": probe}
         if path == "/api/meta":
             return {"regions": REGIONS, "diseases": DISEASES, "normals": detector.meta(), "now": now_kst().isoformat()}
         if path == "/api/overview":
