@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>자외선 건강지도</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <div>
+      <h1>자외선 건강지도</h1>
+      <p>자외선 환경 · 활동별 위험 · 건강영향을 한 화면에서</p>
+    </div>
+  </div>
+  <div class="top-meta" id="topMeta">자료 불러오는 중…</div>
+</header>
+
+<main class="layout">
+  <section class="map-wrap">
+    <div id="map" aria-label="전국 자외선 지도"></div>
+    <div class="map-controls">
+      <div class="seg" role="tablist" aria-label="지도 표시 기준">
+        <button class="on" data-layer="absolute">절대 위험도</button>
+        <button data-layer="anomaly">평년 대비</button>
+        <button data-layer="disease">질환 통계</button>
+      </div>
+      <button class="ghost-btn" id="locateBtn" title="내 위치로">내 위치</button>
+    </div>
+    <div class="legend" id="legend"></div>
+    <p class="map-hint">시·도 원을 누르거나 지도 아무 곳을 눌러 위치를 고르세요.</p>
+  </section>
+
+  <aside class="panel" id="panel">
+    <div class="place">
+      <div>
+        <div class="place-name" id="placeName">-</div>
+        <div class="place-sub" id="placeSub"></div>
+      </div>
+      <div class="wx" id="wxBox"></div>
+    </div>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab on" data-tab="env"><b>1</b> 환경 분석</button>
+      <button class="tab" data-tab="act"><b>2</b> 활동 맞춤 안내</button>
+      <button class="tab" data-tab="health"><b>3</b> 건강·질환 정보</button>
+    </nav>
+
+    <!-- 핵심 기능 1 -->
+    <section class="tabpane on" id="tab-env">
+      <div class="dual">
+        <article class="metric" id="absCard"></article>
+        <article class="metric" id="anoCard"></article>
+      </div>
+      <p class="explain">
+        <b>절대 위험도</b>는 오늘 자외선이 건강에 얼마나 해로운 수준인지(기상청 단계),
+        <b>평년 대비</b>는 이 지역·이 시기 평소와 비교해 얼마나 이례적인지를 뜻합니다. 두 값은 서로 다른 정보입니다.
+      </p>
+      <div class="card">
+        <h3>시간대별 자외선지수 예보</h3>
+        <div id="hourly"></div>
+      </div>
+      <div class="card">
+        <h3>이상 탐지 계산 과정</h3>
+        <div id="anoDetail"></div>
+      </div>
+      <div class="card snow-card" id="snowCard"></div>
+    </section>
+
+    <!-- 핵심 기능 2 -->
+    <section class="tabpane" id="tab-act">
+      <div class="card">
+        <h3>어떤 야외활동을 하시나요?</h3>
+        <div class="chips" id="actChips"></div>
+        <div class="row">
+          <label>활동 시간
+            <select id="hStart"></select> ~ <select id="hEnd"></select>
+          </label>
+        </div>
+        <div class="env-toggles">
+          <label class="tog"><input type="checkbox" id="envSnow"> 눈 위 <small>최대 80% 반사</small></label>
+          <label class="tog"><input type="checkbox" id="envSand"> 모래 <small>약 15%</small></label>
+          <label class="tog"><input type="checkbox" id="envWater"> 물가·바다 <small>약 25%</small></label>
+        </div>
+        <label class="alt">고도 <input type="range" id="envAlt" min="0" max="2000" step="100" value="0"> <output id="altOut">0 m</output></label>
+      </div>
+      <div class="card result" id="actResult"></div>
+      <div class="card" id="actTips"></div>
+      <div id="actEvidence"></div>
+    </section>
+
+    <!-- 핵심 기능 3 -->
+    <section class="tabpane" id="tab-health">
+      <div class="card">
+        <div class="card-head">
+          <h3>이 단계에서 일어날 수 있는 일</h3>
+          <div class="lvl-pick" id="lvlPick"></div>
+        </div>
+        <div id="levelCard"></div>
+      </div>
+
+      <div class="card">
+        <h3>자외선 관련 질환 진료 현황</h3>
+        <div class="chips small" id="dzChips"></div>
+        <div id="dzBody"></div>
+      </div>
+
+      <div class="card">
+        <h3>이런 피부 변화가 있으면 피부과 상담을 받으세요</h3>
+        <div class="abcde" id="abcde"></div>
+        <ul class="other-signs" id="otherSigns"></ul>
+        <p class="src" id="skinSrc"></p>
+        <button class="primary" id="findDerm">이 위치 주변 피부과 찾기</button>
+        <div id="dermList"></div>
+      </div>
+
+      <p class="disclaimer">
+        이 서비스는 공공데이터와 연구 근거를 바탕으로 한 <b>일반 건강정보</b>이며 진단이나 개인별 발병 확률을 제공하지 않습니다.
+        증상이 있으면 전문의와 상담하세요.
+      </p>
+    </section>
+  </aside>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="content.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
