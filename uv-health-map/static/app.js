@@ -26,7 +26,11 @@ const state = {
 };
 
 const levelOf = (uvi) => UV_LEVELS.find((l) => uvi >= l.min && uvi <= l.max) || UV_LEVELS[0];
-const ANO_COLORS = { very_low: "#2f6bb0", low: "#7fa7d6", normal: "#9aa3ad", high: "#f08a5d", very_high: "#c0392b" };
+const ANO_COLORS = { very_low: "#2f6bb0", low: "#7fa7d6", normal: "#9aa3ad", high: "#f08a5d", very_high: "#c0392b", none: "#c9ced4" };
+// 관측 이상 탐지 최종 판정 → 색 (uv_obs.py: normal/high/low/discordant/undetermined)
+const OBS_TONE = { normal: "#9aa3ad", high: "#c0392b", low: "#2f6bb0", discordant: "#d68a2e", undetermined: "#c9ced4" };
+const fmtN = (v, d = 2) => (v == null || !Number.isFinite(+v) ? "–" : (+v).toFixed(d));
+const signed = (v, d = 1) => (v == null ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d));
 
 // ------------------------------------------------------------------ 지도
 const map = L.map("map", { zoomControl: true, minZoom: 6, maxZoom: 16 }).setView([36.2, 127.8], 7);
@@ -46,8 +50,8 @@ function regionPinHtml(item) {
   }
   if (state.layer === "anomaly") {
     const a = item.anomaly;
-    if (!a) return { color: "#aab0b7", html: "-", sub: r.name };
-    return { color: ANO_COLORS[a.key], html: (a.diff > 0 ? "+" : "") + a.diff, sub: r.name };
+    if (!a || !a.key) return { color: ANO_COLORS.none, html: "-", sub: r.name };
+    return { color: ANO_COLORS[a.key], html: signed(a.diff), sub: r.name };
   }
   const dz = state.diseaseArea[state.disease];
   const row = dz && dz.regions.find((x) => x.areaNo === r.areaNo);
@@ -93,11 +97,10 @@ function drawLegend() {
       `<div class="sw"><i style="background:${l.color}"></i>${l.key} (${l.min}${l.max < 99 ? "–" + l.max : "+"})</div>`).join("") +
       (state.overview.some((x) => x.fallbackFrom) ? '<div class="note">* 기상청 자료 결측 → 인접 시·도 값으로 대체</div>' : "");
   } else if (state.layer === "anomaly") {
-    const prov = state.overview.find((x) => x.anomaly)?.anomaly?.source === "provisional";
-    h = "<b>평년 대비 차이 (지수)</b>" + [["very_high", "이례적으로 높음 (z≥2)"], ["high", "평년보다 높음"], ["normal", "평년 수준"],
-      ["low", "평년보다 낮음"], ["very_low", "이례적으로 낮음 (z≤-2)"]].map(([k, t]) =>
+    h = "<b>오늘 예보 − 과거 같은 시기 관측 평균 (지수)</b>" + [["very_high", "높은 이상 후보 (Z·IQR 모두)"], ["high", "높은 쪽 불일치 (한 방법만)"], ["normal", "정상 범위"],
+      ["low", "낮은 쪽 불일치 (한 방법만)"], ["very_low", "낮은 이상 후보 (Z·IQR 모두)"], ["none", "판정 보류"]].map(([k, t]) =>
       `<div class="sw"><i style="background:${ANO_COLORS[k]}"></i>${t}</div>`).join("") +
-      (prov ? `<div class="note">현재 임시 평년값 사용 중 (관측자료로 교체 예정)</div>` : "");
+      `<div class="note">기준: 기상청 자외선 관측소 실측(2016~), 과거 연도 같은 날짜 ±15일</div>`;
   } else {
     const dz = state.diseaseArea[state.disease];
     h = `<b>${esc(DISEASE_INFO[state.disease].short)} 진료인원<br>인구 10만 명당 ${dz ? "(" + dz.year + "년)" : ""}</b>` +
@@ -147,6 +150,7 @@ async function selectPoint(lat, lon, areaNo) {
   renderEnv();
   renderActivity();
   renderHealth();
+  followObsStation();
 
   $("#wxBox").innerHTML = '<span class="loading">날씨 확인 중…</span>';
   // 고도: 지도에서 고른 지점의 고도를 자동으로 가져와 ② 탭 고도에 넣음
@@ -202,27 +206,39 @@ function renderEnv() {
 
   const a = s.anomaly;
   if (!a) {
-    $("#anoCard").innerHTML = `<div class="lbl">② 평년 대비</div><div class="sub">평년값 자료 없음</div>`;
+    $("#anoCard").innerHTML = `<div class="lbl">② 평년 대비</div><div class="sub">비교할 관측 자료 없음</div>`;
     $("#anoDetail").innerHTML = "";
+  } else if (a.final === "undetermined") {
+    $("#anoCard").innerHTML = `
+      <span class="bar" style="background:${OBS_TONE.undetermined}"></span>
+      <div class="lbl">② 평년 대비</div>
+      <div class="big" style="color:#8a929b">–</div>
+      <span class="chip" style="background:${OBS_TONE.undetermined};color:#333">판정 보류</span>
+      <div class="sub">${esc(a.reason)}</div>`;
+    $("#anoDetail").innerHTML = `<p class="src">${esc(a.station.name)} 관측소 · ${esc(a.period)}</p>`;
   } else {
-    const prov = a.source === "provisional" ? '<span class="badge">임시 평년값</span>' : "";
+    const n = a.normal;
+    const tone = OBS_TONE[a.final];
     const pos = Math.max(0, Math.min(100, ((a.z + 3) / 6) * 100));
     $("#anoCard").innerHTML = `
-      <span class="bar" style="background:${ANO_COLORS[a.key]}"></span>
-      <div class="lbl">② 평년 대비 ${prov}</div>
-      <div class="big" style="color:${ANO_COLORS[a.key]}">${a.diff > 0 ? "+" : ""}${a.diff}</div>
-      <span class="chip" style="background:${ANO_COLORS[a.key]}">${a.label}</span>
-      <div class="sub">${a.month}월 평년 ${a.normal.mean} · ${a.percentile >= 50 ? `상위 ${Math.max(1, 100 - a.percentile).toFixed(0)}%` : `하위 ${Math.max(1, a.percentile).toFixed(0)}%`} 수준</div>`;
+      <span class="bar" style="background:${tone}"></span>
+      <div class="lbl">② 평년 대비 <span class="badge ok">실측 기준</span></div>
+      <div class="big" style="color:${tone}">${signed(a.diff)}</div>
+      <span class="chip" style="background:${tone}">${esc(a.label)}</span>
+      <div class="sub">과거 같은 시기 평균 ${n.mean} · 과거 표본 중 ${a.percentile >= 50 ? `상위 ${Math.max(1, 100 - a.percentile).toFixed(0)}%` : `하위 ${Math.max(1, a.percentile).toFixed(0)}%`} 수준</div>`;
     $("#anoDetail").innerHTML = `
       <div class="zscale"><span class="mk" style="left:${pos}%"></span></div>
-      <div class="zticks"><span>-3σ 이례적 낮음</span><span>평년</span><span>+3σ 이례적 높음</span></div>
+      <div class="zticks"><span>−3σ</span><span>과거 평균</span><span>+3σ</span></div>
       <ol class="steps">
-        <li>입력: 기상청 오늘 예보 일최대 자외선지수 <code>${v}</code></li>
-        <li>평년값(${esc(s.region.name)}·${a.month}월): 평균 <code>${a.normal.mean}</code>, 표준편차 <code>${a.normal.sd}</code>, 90백분위 <code>${a.normal.p90}</code></li>
-        <li>표준점수 z = (${v} − ${a.normal.mean}) ÷ ${a.normal.sd} = <code>${a.z}</code></li>
-        <li>판정: |z|&lt;1 평년 수준, 1≤|z|&lt;2 평년보다 높음/낮음, |z|≥2 이례적 → <b>${a.label}</b></li>
+        <li>입력: 기상청 예보 오늘 일최대 자외선지수 <code>${v}</code></li>
+        <li>비교 기준: <b>${esc(a.station.name)}</b> 관측소 실측 자외선지수(10~14시 최댓값), 과거 <code>${n.years}</code>개 연도 같은 날짜 ±${a.window}일, 표본 <code>${n.n}</code>개
+          ${a.station.note ? `<br><small>${esc(a.station.note)}</small>` : ""}</li>
+        <li>Z-score = (${v} − ${n.mean}) ÷ ${n.sd} = <code>${a.z}</code> → ${a.zResult === "normal" ? "정상 범위" : a.zResult === "high" ? "높은 이상" : "낮은 이상"} (기준 |Z| ≥ 2)</li>
+        <li>IQR 정상 범위: Q1 ${n.q1} − 1.5×IQR ~ Q3 ${n.q3} + 1.5×IQR = <code>${n.lower} ~ ${n.upper}</code> → ${a.iqrResult === "normal" ? "정상 범위" : a.iqrResult === "high" ? "높은 이상" : "낮은 이상"}</li>
+        <li>최종: 두 방법이 같으면 그 결과, 다르면 "방법 간 불일치" → <b>${esc(a.label)}</b></li>
       </ol>
-      ${a.source === "provisional" ? '<p class="src">현재 평년값은 시연용 임시값입니다. 기상자료개방포털 자외선 관측자료로 <code>tools/build_normals.py</code>를 실행하면 실제 값으로 바뀝니다.</p>' : ""}`;
+      <details class="more"><summary>기준 기간 보기</summary><p class="src">${esc(a.period)}</p></details>
+      <p class="src">통계적으로 드문 값인지만 봅니다. 건강 위험은 ① 절대 위험도로 판단하세요. 출처: 기상청 API허브 자외선 관측(kma_sfctm_uv).</p>`;
   }
   renderHourly();
   renderSnow();
@@ -788,6 +804,89 @@ async function findDerm() {
   }
 }
 
+// ------------------------------------------------------------------ 핵심 기능 1-2: 관측소 실측 이상 탐지 (UV-A·UV-B)
+const obs = { meta: null, userPicked: false, seq: 0 };
+
+async function initObs() {
+  try {
+    obs.meta = await api("/api/obs/meta");
+  } catch (e) {
+    $("#obsResult").innerHTML = `<p class="err-msg">관측 자료를 불러오지 못했습니다 (${esc(e.message)}).</p>`;
+    return;
+  }
+  $("#obsStn").innerHTML = obs.meta.stations.map((st) =>
+    `<option value="${st.id}">${esc(st.name)} (${st.id})</option>`).join("");
+  const last = obs.meta.lastDate;
+  const d = $("#obsDate");
+  d.min = "2016-01-01";
+  // 저장 자료 이후 최근 날짜는 서버가 기상청 API허브에서 직접 받아 판정 (어제까지)
+  const yesterday = new Date(Date.now() + 9 * 3600e3 - 86400e3).toISOString().slice(0, 10);
+  d.max = obs.meta.liveEnabled && yesterday > last ? yesterday : last;
+  d.value = d.max;
+  $("#obsStn").addEventListener("change", () => { obs.userPicked = true; loadObs(); });
+  $("#obsVar").addEventListener("change", loadObs);
+  d.addEventListener("change", loadObs);
+  followObsStation(true);
+}
+
+function followObsStation(force) {
+  if (!obs.meta || (obs.userPicked && !force)) return;
+  const area = state.selected?.region?.areaNo;
+  const m = area && obs.meta.regionStation[area];
+  if (m) $("#obsStn").value = m.station;
+  loadObs();
+}
+
+async function loadObs() {
+  const stn = $("#obsStn").value, v = $("#obsVar").value, date = $("#obsDate").value;
+  if (!stn || !date) return;
+  const my = ++obs.seq;
+  $("#obsResult").innerHTML = '<div class="loading">계산 중… (최근 날짜는 기상청 관측을 받아 오느라 몇 초 걸릴 수 있습니다)</div>';
+  let r;
+  try {
+    r = await api(`/api/obs/anomaly?station=${encodeURIComponent(stn)}&variable=${encodeURIComponent(v)}&date=${date}`);
+  } catch (e) {
+    if (my === obs.seq) $("#obsResult").innerHTML = `<p class="err-msg">${esc(e.message)}</p>`;
+    return;
+  }
+  if (my !== obs.seq) return; // 더 최근 요청이 있으면 버림
+  renderObs(r);
+}
+
+function renderObs(r) {
+  const meta = obs.meta.variables[r.uv_variable];
+  const d = meta.digits;
+  const tone = OBS_TONE[r.final_result];
+  const textTone = r.final_result === "undetermined" ? "#555" : "#fff";
+  let html = `<div class="obs-head">
+      <span class="chip" style="background:${tone};color:${textTone}">${esc(r.final_label)}</span>
+      <span class="val">${r.observed_value == null ? "–" : fmtN(r.observed_value, d)}</span><span class="unit">${esc(r.unit)}</span>
+      <span class="unit">${esc(r.station_name)} · ${r.date} · ${esc(r.label)}</span>
+    </div>`;
+  if (r.historical_mean != null) {
+    const lo = Math.min(r.iqr_lower_bound, r.observed_value, r.historical_q1) , hi = Math.max(r.iqr_upper_bound, r.observed_value, r.historical_q3);
+    const span = hi - lo || 1;
+    const at = (x) => Math.max(0, Math.min(100, ((x - lo) / span) * 100));
+    html += `
+      <div class="obs-range" title="초록: IQR 정상 범위, 검은 막대: 이 날 값">
+        <span class="band" style="left:${at(r.iqr_lower_bound)}%;width:${at(r.iqr_upper_bound) - at(r.iqr_lower_bound)}%"></span>
+        <span class="mk" style="left:${at(r.observed_value)}%"></span>
+      </div>
+      <div class="obs-grid">
+        <div>과거 평균<b>${fmtN(r.historical_mean, d)}</b></div>
+        <div>표본 표준편차<b>${fmtN(r.historical_std, d)}</b></div>
+        <div>Z-score<b>${r.z_score == null ? "–" : fmtN(r.z_score, 2)}</b></div>
+        <div>IQR 정상 범위<b>${fmtN(r.iqr_lower_bound, d)} ~ ${fmtN(r.iqr_upper_bound, d)}</b></div>
+        <div>표본 / 연도<b>${r.sample_count}개 / ${r.historical_year_count}년</b></div>
+      </div>`;
+  }
+  html += `<ul class="obs-reasons">${r.reasons.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  if (r.liveNote) html += `<p class="err-msg">${esc(r.liveNote)}</p>`;
+  html += `<details class="more"><summary>기준 기간 보기</summary><p class="src">${esc(r.baseline_period)}</p></details>
+    <p class="src">하루 값: 10·11·12·13·14시 정각 관측 ${r.uv_variable === "UVI" ? "중 최댓값" : "평균"} (유효 4개 미만이면 결측). 출처: 기상청 API허브 자외선 관측(kma_sfctm_uv).</p>`;
+  $("#obsResult").innerHTML = html;
+}
+
 // ------------------------------------------------------------------ 탭
 document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
   document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === t));
@@ -797,7 +896,7 @@ document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () 
 // ------------------------------------------------------------------ 시작
 (async function init() {
   // 한 부분이 실패해도 나머지 기능은 동작하도록 각각 분리
-  [initAge, initDose, initActivity, initHealth, () => setAgeGroup(state.ageGroup)].forEach((fn) => {
+  [initAge, initDose, initActivity, initHealth, () => setAgeGroup(state.ageGroup), initObs].forEach((fn) => {
     try { fn(); } catch (e) { console.error("초기화 실패:", fn.name, e); }
   });
   $("#uvTypes").innerHTML = `<details class="more inner" open><summary>자외선 A·B란?</summary><dl>${UV_TYPES.map((t) =>

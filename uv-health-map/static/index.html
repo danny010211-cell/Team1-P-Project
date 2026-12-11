@@ -6,7 +6,7 @@
 <title>자외선 건강지도</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261211c">
+<link rel="stylesheet" href="style.css?v=20261212a">
 </head>
 <body>
 <header class="topbar">
@@ -69,6 +69,20 @@
       <div class="card">
         <h3>이상 탐지 계산 과정</h3>
         <div id="anoDetail"></div>
+      </div>
+      <div class="card" id="obsCard">
+        <h3>관측소 실측 자외선 이상 탐지 <span class="badge ok">UV-A · UV-B</span></h3>
+        <p class="explain">기상청 자외선 관측소가 실제로 잰 값이 같은 관측소의 과거 같은 시기와 비교해 이례적인지 봅니다. UV-A와 UV-B는 단위가 달라 따로 판정합니다.</p>
+        <div class="obs-form">
+          <label>관측소 <select id="obsStn"></select></label>
+          <label>항목 <select id="obsVar">
+            <option value="UV-B">UV-B (홍반 자외선)</option>
+            <option value="UV-A">UV-A</option>
+            <option value="UVI">자외선지수</option>
+          </select></label>
+          <label>날짜 <input type="date" id="obsDate"></label>
+        </div>
+        <div id="obsResult"><div class="loading">관측 자료 불러오는 중…</div></div>
       </div>
       <div class="card snow-card" id="snowCard"></div>
     </section>
@@ -183,6 +197,6 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="content.js?v=20261211c"></script>
-<script src="app.js?v=20261211c"></script>
+<script src="app.js?v=20261212a"></script>
 </body>
 </html>
