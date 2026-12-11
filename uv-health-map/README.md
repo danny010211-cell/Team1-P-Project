@@ -48,6 +48,58 @@ Python 3.9 이상만 있으면 됩니다(추가 설치 없음).
 
 인증키는 브라우저에 노출되지 않고 `server.py`가 대신 API를 호출합니다. **`config.local.json`은 GitHub 등에 올리지 마세요.**
 
+## 팀원용: 받은 코드로 내 컴퓨터에서 이어서 개발하기
+
+### 1. 준비
+1. Python 3.9 이상 설치 (설치할 때 "Add Python to PATH" 체크). 터미널에서 `python --version`으로 확인.
+2. 코드 받기: 압축 파일을 풀거나, GitHub Desktop에서 `danny010211-cell/Team1-P-Project`를 Clone한 뒤 `doyoung_feature` 브랜치로 바꿉니다. 수정한 내용을 팀 저장소에 다시 올리려면 Clone 방식이 편합니다.
+3. 인증키 넣기: `uv-health-map` 폴더에 `config.local.json`을 만들고 `{"serviceKey": "내_인증키"}`를 넣습니다. 팀 공용 키를 써도 되고, 내 키를 쓰려면 위 API들을 공공데이터포털에서 모두 활용신청해야 합니다.
+4. `uv-health-map` 폴더에서 `python server.py` → http://localhost:8000
+5. 잘 되는지 확인: http://localhost:8000/api/health 에서 `keyLength`가 64이고 `kmaProbe`가 `ok`면 정상입니다.
+
+### 2. 새 API 추가하는 방법 (예: 공공데이터포털 API 하나 더 붙이기)
+공공데이터포털 API는 브라우저에서 바로 부를 수 없어서(CORS, 키 노출), **서버(`server.py`)가 대신 부르고 → 화면(`app.js`)은 우리 서버를 부르는** 구조입니다. 순서대로 세 곳만 고치면 됩니다.
+
+**① `server.py` — API 호출 함수 추가** (기존 `search_mountains` 함수를 따라 하면 됩니다)
+```python
+NEW_URL = "https://apis.data.go.kr/기관코드/서비스명/오퍼레이션명"   # 공공데이터포털 '요청주소'
+
+def fetch_new(param):
+    def load():
+        body = call_api(NEW_URL, {"pageNo": 1, "numOfRows": 10, "_type": "json", "검색변수": param})
+        return {"items": [{"이름": it.get("필드명")} for it in items_of(body)]}
+    return cached(f"new:{param}", 3600, load)   # 같은 요청은 1시간 동안 다시 부르지 않음
+```
+- 인증키는 `call_api`가 자동으로 붙입니다.
+- 응답 형식이 JSON이 아니면 `_type=json` 또는 `dataType=JSON` 중 해당 API가 쓰는 이름을 넣습니다(활용가이드 참고).
+- 응답이 `response > header/body` 형식이 아니면(예: 행안부 인구 API) `get_json`으로 원문을 받아 직접 꺼냅니다(`population` 함수 참고).
+
+**② `server.py` — 주소(경로) 연결**: `route` 함수 안에 한 줄 추가
+```python
+        if path == "/api/new":
+            return fetch_new(q.get("param", ""))
+```
+→ 서버를 다시 실행하고 브라우저에서 `http://localhost:8000/api/new?param=...`로 결과를 먼저 확인합니다.
+
+**③ `static/app.js` — 화면에서 사용**
+```js
+const r = await api(`/api/new?param=${encodeURIComponent(값)}`);
+$("#어떤요소").innerHTML = r.items.map((x) => esc(x.이름)).join(", ");
+```
+- 화면에 넣을 자리는 `static/index.html`에 `<div id="어떤요소"></div>`로 만듭니다.
+- 문구·출처 같은 내용은 `static/content.js`에 두면 관리가 쉽습니다.
+- 화면 파일을 바꾼 뒤 브라우저가 예전 파일을 쓰면 `Ctrl+F5`로 새로고침합니다.
+
+### 3. 자주 나는 오류
+| 증상 | 원인 / 해결 |
+|---|---|
+| "인증키가 없습니다" | `config.local.json` 위치(`uv-health-map` 폴더 바로 아래)와 내용 확인 |
+| 403 / "SERVICE KEY IS NOT REGISTERED" | 그 API를 활용신청하지 않았거나 승인 전 (승인 후 1시간 정도 걸릴 수 있음) |
+| 400 | 요청주소나 변수 이름이 틀림 → 활용가이드 확인 |
+| "검색결과가 없습니다" | 변수 값이 틀림 (예: 광주·전남은 2026년 통합 후 지역코드가 바뀜) |
+| 응답이 느리거나 시간 초과 | 심평원 API는 원래 10~40초 걸림. 다시 시도 |
+| 포트 8000 사용 중 | 이미 켜 둔 서버를 끄거나, 다른 포트로 실행 (PowerShell: `$env:PORT=8001; python server.py`) |
+
 ## 인터넷에 공개하기 (Render 무료 서버)
 1. render.com → New → Web Service → 저장소 연결(공개 저장소는 "Public Git Repository" URL 입력)
 2. Branch: `doyoung_feature`, Root Directory: `uv-health-map`, Build: `pip install -r requirements.txt`, Start: `python server.py`
