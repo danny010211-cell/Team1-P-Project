@@ -167,7 +167,8 @@ function renderPlace() {
   $("#placeName").textContent = isPoint ? `${r.full} 내 선택 지점` : r.full;
   const day = s.targetDay === todayStr() ? "오늘" : "내일";
   $("#placeSub").innerHTML = `${day}(${s.targetDay.slice(5).replace("-", "/")}) 기준 · 자외선 발표 ${s.uv.issued.slice(5, 13).replace("T", " ").replace("-", "/")}시` +
-    (s.fallbackFrom ? `<br><span class="badge">기상청 결측 → 인접 ${esc(s.fallbackFrom)} 자료로 대체</span>` : "");
+    (s.fallbackFrom ? `<br><span class="badge">기상청 결측 → 인접 ${esc(s.fallbackFrom)} 자료로 대체</span>` : "") +
+    (s.kmaRegion && !s.fallbackFrom ? `<br><span class="badge">자외선지수: 기상청 ${esc(s.kmaRegion)} 발표값</span>` : "");
   const w = state.weather;
   $("#wxBox").innerHTML = w
     ? `<b>${w.tmpMax != null ? Math.round(w.tmpMax) + "°" : "-"}</b> / ${w.tmpMin != null ? Math.round(w.tmpMin) + "°" : "-"}<br>${esc(w.sky)}${w.pty && w.pty !== "없음" ? " · " + esc(w.pty) : ""}`

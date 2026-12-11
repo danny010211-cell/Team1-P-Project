@@ -52,12 +52,14 @@ def load_key():
 SERVICE_KEY = load_key()
 
 # 17개 시도: 생활기상지수 지역코드(areaNo), 대표 지점 좌표, 기상청 격자(nx, ny), 심평원 지역명(lcName), 인구(만 명, 약 2024년 말 주민등록인구)
+# kma: 2026년 광주·전남 통합(전남광주통합특별시) 이후 기상청은 옛 코드(29·46)에 자료를 주지 않고 새 코드 1200000000으로만 제공.
+#      질병통계·인구는 2025년 기준 광주·전남이 따로 있으므로 areaNo는 옛 코드를 유지하고, 자외선지수만 kma 코드로 조회.
 REGIONS = [
     {"areaNo": "1100000000", "name": "서울", "full": "서울특별시", "lat": 37.5665, "lon": 126.9780, "hira": "서울", "pop": 935},
     {"areaNo": "2600000000", "name": "부산", "full": "부산광역시", "lat": 35.1796, "lon": 129.0756, "hira": "부산", "pop": 327},
     {"areaNo": "2700000000", "name": "대구", "full": "대구광역시", "lat": 35.8714, "lon": 128.6014, "hira": "대구", "pop": 236},
     {"areaNo": "2800000000", "name": "인천", "full": "인천광역시", "lat": 37.4563, "lon": 126.7052, "hira": "인천", "pop": 302},
-    {"areaNo": "2900000000", "name": "광주", "full": "광주광역시", "lat": 35.1595, "lon": 126.8526, "hira": "광주", "pop": 141},
+    {"areaNo": "2900000000", "name": "광주", "full": "광주광역시", "lat": 35.1595, "lon": 126.8526, "hira": "광주", "pop": 141, "kma": "1200000000"},
     {"areaNo": "3000000000", "name": "대전", "full": "대전광역시", "lat": 36.3504, "lon": 127.3845, "hira": "대전", "pop": 144},
     {"areaNo": "3100000000", "name": "울산", "full": "울산광역시", "lat": 35.5384, "lon": 129.3114, "hira": "울산", "pop": 110},
     {"areaNo": "3611000000", "name": "세종", "full": "세종특별자치시", "lat": 36.4800, "lon": 127.2890, "hira": "세종", "pop": 39},
@@ -66,7 +68,7 @@ REGIONS = [
     {"areaNo": "4300000000", "name": "충북", "full": "충청북도", "lat": 36.6424, "lon": 127.4890, "hira": "충북", "pop": 159},
     {"areaNo": "4400000000", "name": "충남", "full": "충청남도", "lat": 36.6588, "lon": 126.6728, "hira": "충남", "pop": 213},
     {"areaNo": "5200000000", "name": "전북", "full": "전북특별자치도", "lat": 35.8242, "lon": 127.1480, "hira": "전북", "pop": 173},
-    {"areaNo": "4600000000", "name": "전남", "full": "전라남도", "lat": 34.8161, "lon": 126.4629, "hira": "전남", "pop": 179},
+    {"areaNo": "4600000000", "name": "전남", "full": "전라남도", "lat": 34.8161, "lon": 126.4629, "hira": "전남", "pop": 179, "kma": "1200000000"},
     {"areaNo": "4700000000", "name": "경북", "full": "경상북도", "lat": 36.5684, "lon": 128.7294, "hira": "경북", "pop": 254},
     {"areaNo": "4800000000", "name": "경남", "full": "경상남도", "lat": 35.2383, "lon": 128.6925, "hira": "경남", "pop": 322},
     {"areaNo": "5000000000", "name": "제주", "full": "제주특별자치도", "lat": 33.4996, "lon": 126.5312, "hira": "제주", "pop": 67},
@@ -231,11 +233,13 @@ def region_summary(region):
     last = None
     for src in order[:4]:
         try:
-            uv = fetch_uv(src["areaNo"])
+            uv = fetch_uv(src.get("kma", src["areaNo"]))
         except ApiError as e:
             last = e
             continue
         out = _summary(region, uv)
+        if src.get("kma"):
+            out["kmaRegion"] = "전남광주통합특별시"
         if src is not region:
             out["fallbackFrom"] = src["name"]
         else:
