@@ -533,19 +533,33 @@ def fetch_hospitals(lat, lon, radius):
 ELEV_URL = "https://api.open-meteo.com/v1/elevation"
 
 
+ELEV_FALLBACK_URL = "https://api.opentopodata.org/v1/srtm90m"
+
+
+def _get_plain_json(url, timeout=15):
+    req = urllib.request.Request(url, headers={"User-Agent": "uv-health-map/1.0"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
 def fetch_elevation(lat, lon):
+    """Open-Meteo 고도 API → 실패(클라우드 공용 IP의 요청 제한 429 등) 시 OpenTopoData(SRTM 90m)로 대체."""
     def load():
-        q = urllib.parse.urlencode({"latitude": f"{lat:.4f}", "longitude": f"{lon:.4f}"})
-        req = urllib.request.Request(f"{ELEV_URL}?{q}", headers={"User-Agent": "uv-health-map/1.0"})
+        errors = []
         try:
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
+            q = urllib.parse.urlencode({"latitude": f"{lat:.4f}", "longitude": f"{lon:.4f}"})
+            vals = _get_plain_json(f"{ELEV_URL}?{q}").get("elevation") or []
+            if vals and vals[0] is not None:
+                return {"elevation": max(0, round(float(vals[0]))), "source": "Open-Meteo Elevation API (Copernicus DEM 90m)"}
         except (OSError, ValueError) as e:
-            raise ApiError("ELEV", f"고도 조회 실패: {e}")
-        vals = data.get("elevation") or []
-        if not vals or vals[0] is None:
-            raise ApiError("ELEV", "고도 자료 없음")
-        return {"elevation": max(0, round(float(vals[0]))), "source": "Open-Meteo Elevation API (Copernicus DEM 90m)"}
+            errors.append(f"Open-Meteo {e}")
+        try:
+            res = _get_plain_json(f"{ELEV_FALLBACK_URL}?locations={lat:.4f},{lon:.4f}").get("results") or []
+            if res and res[0].get("elevation") is not None:
+                return {"elevation": max(0, round(float(res[0]["elevation"]))), "source": "OpenTopoData (SRTM 90m)"}
+        except (OSError, ValueError) as e:
+            errors.append(f"OpenTopoData {e}")
+        raise ApiError("ELEV", "고도 조회 실패: " + "; ".join(errors or ["자료 없음"]))
 
     return cached(f"elev:{lat:.4f},{lon:.4f}", 86400 * 7, load)
 
