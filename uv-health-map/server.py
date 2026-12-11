@@ -536,7 +536,7 @@ ELEV_URL = "https://api.open-meteo.com/v1/elevation"
 ELEV_FALLBACK_URL = "https://api.opentopodata.org/v1/srtm90m"
 
 
-def _get_plain_json(url, timeout=15):
+def _get_plain_json(url, timeout=7):
     req = urllib.request.Request(url, headers={"User-Agent": "uv-health-map/1.0"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
@@ -603,6 +603,12 @@ def nearest_region(lat, lon):
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=STATIC, **kw)
+
+    def end_headers(self):
+        # 정적 파일(HTML·JS·CSS)은 매번 최신 여부를 확인하게 함 → 배포 후 예전 파일이 섞여 화면이 깨지는 문제 방지
+        if not self.path.startswith("/api/"):
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
 
     def log_message(self, fmt, *args):
         sys.stderr.write("[%s] %s\n" % (now_kst().strftime("%H:%M:%S"), fmt % args))
