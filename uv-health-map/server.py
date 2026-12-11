@@ -102,25 +102,32 @@ def cached(key, ttl, fn):
     return value
 
 
-def call_api(url, params, timeout=40, tries=2):
+def get_json(url, params, timeout=40, tries=2):
+    """공공데이터포털 호출 → (원문, JSON). 일시 오류가 잦아 재시도."""
     q = urllib.parse.urlencode({"serviceKey": SERVICE_KEY, **params})
     req = urllib.request.Request(f"{url}?{q}", headers={"User-Agent": "uv-health-map/1.0"})
-    for attempt in range(tries):  # 공공데이터포털은 일시 오류가 잦아 재시도
+    for attempt in range(tries):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 text = resp.read().decode("utf-8")
-            data = json.loads(text)
-            break
+            return req, text, json.loads(text)
         except TimeoutError:
             raise ApiError("TIMEOUT", "기관 서버 응답 시간 초과")
         except (OSError, ValueError):
             if attempt == tries - 1:
                 raise
             time.sleep(0.8)
+
+
+def call_api(url, params, timeout=40, tries=2):
+    req, text, data = get_json(url, params, timeout, tries)
     if str(data.get("response", {}).get("header", {}).get("resultCode")) == "99" and "pool" in text:
         time.sleep(0.8)
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except TimeoutError:
+            raise ApiError("TIMEOUT", "기관 서버 응답 시간 초과")
     header = data.get("response", {}).get("header", {})
     code = str(header.get("resultCode", ""))
     if code not in ("00", "0"):
@@ -384,22 +391,116 @@ def fetch_disease(op, code, extra=None):
 
 def disease_by_area(code):
     res = fetch_disease("getDissByAreaStats1", code)
+    pop = population_or_none(res["year"])
     rows = []
     for r in REGIONS:
         match = next((i for i in res["items"] if str(i.get("lcName", "")).startswith(r["hira"][:2])), None)
         cnt = int(match["ptntCnt"]) if match else None
-        rows.append({"areaNo": r["areaNo"], "name": r["name"], "patients": cnt,
-                     "per100k": round(cnt / (r["pop"] * 10000) * 100000, 1) if cnt is not None else None})
+        people = pop["regions"][r["areaNo"][:2]]["total"] if pop else r["pop"] * 10000
+        rows.append({"areaNo": r["areaNo"], "name": r["name"], "patients": cnt, "population": people,
+                     "per100k": round(cnt / people * 100000, 1) if cnt is not None else None})
     total = sum(x["patients"] or 0 for x in rows)
-    pop = sum(r["pop"] for r in REGIONS) * 10000
+    people = pop["national"]["total"] if pop else sum(r["pop"] for r in REGIONS) * 10000
     return {"year": res["year"], "code": code, "name": res["name"], "regions": rows,
-            "national": {"patients": total, "per100k": round(total / pop * 100000, 1)}}
+            "popSource": f"행정안전부 주민등록인구 {pop['ym'][:4]}.{pop['ym'][4:]}" if pop else "인구 근사값",
+            "national": {"patients": total, "per100k": round(total / people * 100000, 1)}}
 
 
 def disease_by_age(code):
     res = fetch_disease("getDissByGenderAgeStats1", code, {"ageType": "AGE_10"})
     return {"year": res["year"], "code": code, "name": res["name"],
             "rows": [{"age": i.get("age"), "sex": i.get("sex"), "patients": int(i.get("ptntCnt", 0))} for i in res["items"]]}
+
+
+def age_low(label):
+    """심평원 연령 라벨('0_9세', '80_89세', '90세이상' 등) → 시작 나이."""
+    digits = ""
+    for ch in str(label):
+        if ch.isdigit():
+            digits += ch
+        elif digits:
+            break
+    return int(digits) if digits else None
+
+
+def disease_age_rate(code):
+    """연령대별(10세 단위, 80세 이상 통합) 인구 10만 명당 진료인원 = 심평원 진료인원 ÷ 행안부 주민등록인구."""
+    dz = disease_by_age(code)
+    pop = population(dz["year"])
+    buckets = {lo: {"patients": 0, "m": 0, "f": 0} for lo in range(0, 90, 10)}
+    for row in dz["rows"]:
+        lo = age_low(row["age"])
+        if lo is None:
+            continue
+        b = buckets[min(lo // 10 * 10, 80)]
+        b["patients"] += row["patients"]
+        b["m" if row["sex"] == "남" else "f"] += row["patients"]
+    ages = pop["national"]["ages"]
+    groups = []
+    for lo, b in buckets.items():
+        people = sum(v for a, v in ages.items() if (a >= 80 if lo == 80 else a == lo))
+        groups.append({"lo": lo, "label": f"{lo}세 이상" if lo == 80 else f"{lo}–{lo + 9}세", "population": people,
+                       **b, "per100k": round(b["patients"] / people * 100000, 1) if people else None})
+    total = sum(g["patients"] for g in groups)
+    return {"year": dz["year"], "code": code, "name": dz["name"], "popYm": pop["ym"], "groups": groups,
+            "overall": round(total / pop["national"]["total"] * 100000, 1)}
+
+
+# ---------------------------------------------------------------- 행정안전부: 행정동별(통반단위) 성·연령별 주민등록 인구수
+POP_URL = "https://apis.data.go.kr/1741000/admmSexdAgePpltn/selectAdmmSexdAgePpltn"
+
+
+def population(year=None):
+    """17개 시도의 10세 단위 연령별 인구 (남+여).
+    질병통계와 같은 해의 12월 인구를 우선 사용. 2026년 광주·전남 통합(전남광주통합특별시) 이후 월은
+    질병통계의 시도 구분(17개)과 맞지 않으므로, 17개 시도가 모두 있는 가장 가까운 월을 사용."""
+    def months():
+        if year:
+            yield f"{year}12"
+        n = now_kst()
+        for back in range(1, 25):
+            y, m = n.year, n.month - back
+            while m <= 0:
+                y, m = y - 1, m + 12
+            yield f"{y}{m:02d}"
+
+    def load():
+        last = None
+        needed = {r["areaNo"][:2] for r in REGIONS}
+        for ym in months():
+            try:
+                _, _, data = get_json(POP_URL, {"admmCd": "1100000000", "srchFrYm": ym, "srchToYm": ym, "lv": "1",
+                                                "regSeCd": "1", "type": "JSON", "numOfRows": 30, "pageNo": 1})
+            except (ApiError, OSError, ValueError) as e:
+                last = e
+                continue
+            resp = data.get("Response") or data.get("response") or {}
+            head = resp.get("head") or resp.get("header") or {}
+            if str(head.get("resultCode")) not in ("0", "00"):
+                last = ApiError(str(head.get("resultCode")), head.get("resultMsg", ""))
+                continue
+            items = (resp.get("items") or {}).get("item") or []
+            items = items if isinstance(items, list) else [items]
+            if not needed <= {str(it.get("admmCd", ""))[:2] for it in items}:
+                continue
+            regions = {}
+            for it in items:
+                ages = {a: int(it.get(f"male{a}AgeNmprCnt") or 0) + int(it.get(f"feml{a}AgeNmprCnt") or 0)
+                        for a in range(0, 110, 10)}
+                regions[str(it["admmCd"])[:2]] = {"name": it.get("ctpvNm"), "total": int(it["totNmprCnt"]), "ages": ages}
+            national = {"total": sum(r["total"] for r in regions.values()),
+                        "ages": {a: sum(r["ages"][a] for r in regions.values()) for a in range(0, 110, 10)}}
+            return {"ym": ym, "regions": regions, "national": national}
+        raise last or ApiError("99", "주민등록 인구 자료 없음")
+
+    return cached(f"pop:{year}", 86400, load)
+
+
+def population_or_none(year=None):
+    try:
+        return population(year)
+    except Exception:  # noqa: BLE001 - 인구 API 장애 시 근사값으로 계속
+        return None
 
 
 # ---------------------------------------------------------------- 건강보험심사평가원: 병원정보서비스 (피부과)
@@ -487,6 +588,12 @@ class Handler(SimpleHTTPRequestHandler):
             return disease_by_area(q.get("code", "L55"))
         if path == "/api/disease/age":
             return disease_by_age(q.get("code", "L55"))
+        if path == "/api/disease/agerate":
+            return disease_age_rate(q.get("code", "L55"))
+        if path == "/api/population":
+            p = population(q.get("year"))
+            return {"ym": p["ym"], "national": p["national"],
+                    "regions": {k: {"name": v["name"], "total": v["total"]} for k, v in p["regions"].items()}}
         if path == "/api/hospitals":
             return {"items": fetch_hospitals(float(q["lat"]), float(q["lon"]), int(q.get("radius", 3000)))}
         raise ApiError("404", "알 수 없는 경로")
