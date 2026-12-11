@@ -154,7 +154,7 @@ async function selectPoint(lat, lon, areaNo) {
   state.alt = { kind: "loading" };
   renderAltSrc();
   const elevP = api(`/api/elevation?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`)
-    .then((r) => { if (state.point?.lat === lat && state.point?.lon === lon) { state.elevation = r.elevation; setAltitude(r.elevation, { kind: "auto" }); } })
+    .then((r) => { if (state.point?.lat === lat && state.point?.lon === lon) { state.elevation = r.elevation; state.elevSource = r.source; setAltitude(r.elevation, { kind: "auto" }); } })
     .catch(() => { state.alt = { kind: "none" }; renderAltSrc(); });
   try {
     state.weather = await api(`/api/weather?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`);
@@ -306,7 +306,7 @@ function renderAltSrc() {
   const hiking = state.activity === "hiking";
   let h = "";
   if (a.kind === "loading") h = '<span class="loading">선택 지점 고도 확인 중…</span>';
-  else if (a.kind === "auto") h = `<span class="tagi">자동</span> 지도에서 고른 지점의 고도 ${state.elevation}m <small>(Open-Meteo 고도 API)</small>`;
+  else if (a.kind === "auto") h = `<span class="tagi">자동</span> 지도에서 고른 지점의 고도 ${state.elevation}m <small>(${esc(state.elevSource || "고도 API")})</small>`;
   else if (a.kind === "mountain") h = `<span class="tagi">산 정상</span> ${esc(a.name)} ${a.height}m <small>(산림청 산정보)</small>` +
     (state.elevation != null ? ` <button class="link-btn" id="altBack">지도 위치 고도로 되돌리기</button>` : "");
   else if (a.kind === "manual") h = `<span class="tagi">직접 입력</span>` + (state.elevation != null ? ` <button class="link-btn" id="altBack">지도 위치 고도(${state.elevation}m)로 되돌리기</button>` : "");

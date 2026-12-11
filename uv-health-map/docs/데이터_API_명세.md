@@ -17,7 +17,7 @@
 | 8 | 국가건강정보포털 | 질병관리청 | — | 피부 변화(ABCDE) 안내 문구 | 공식 안내 요약 | 피부 변화 안내 카드 |
 | 9 | 행정동별(통반단위) 성/연령별 주민등록 인구수 `admmSexdAgePpltn/selectAdmmSexdAgePpltn` | 행정안전부 | `admmCd`, `srchFrYm`·`srchToYm`(조회 년월), `lv=1`(시도 단위), `regSeCd=1` | 진료인원의 **분모(인구)** | 시도별·10세 단위 남녀 인구 합산. 질병통계와 같은 해 12월 인구 사용 | 연령대별 인구 10만 명당 진료인원, 시도별 10만 명당 값 |
 | 11 | 산정보 서비스 `cultureInfoService2/mntInfoOpenAPI2` | 산림청 | `searchWrd`(산 이름) | 등산 시 **정상 고도** | 산 이름 검색 → 이름·높이(`mntihigh`)·소재지 목록 | ② 탭 "산 이름으로 정상 고도 찾기" → 고도 자동 입력 |
-| 12 | Open-Meteo Elevation API (무료, 인증키 없음) | Open-Meteo (Copernicus DEM 90m) | `latitude`, `longitude` | 선택 지점의 **고도 자동 입력** | 지도에서 고른 좌표의 표고(m) | ② 탭 고도 슬라이더 자동 설정. 공공데이터포털에 좌표→고도 API가 없어 국제 공개 API로 보완 |
+| 12 | Open-Meteo Elevation API (무료, 인증키 없음) | Open-Meteo (Copernicus DEM 90m) | `latitude`, `longitude` | 선택 지점의 **고도 자동 입력** | 지도에서 고른 좌표의 표고(m) | ② 탭 고도 슬라이더 자동 설정. 공공데이터포털에 좌표→고도 API가 없어 국제 공개 API로 보완. Render 같은 클라우드 공용 IP에서 요청 제한(429)이 걸리면 OpenTopoData(SRTM 90m)로 자동 대체 |
 | 10 | SED·MED·ICNIRP 국제 기준 | WHO, CIE, ICNIRP, 문헌 | — | **누적 노출량 계산** 기준 | 시간대별 UVI → SED 적분 → 피부 유형별 MED와 비교 | ④ 누적 노출 관리 탭 (`docs/누적노출_모형_파라미터.md`) |
 
 ## 1. 자외선 환경 분석 및 이상 탐지
