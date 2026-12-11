@@ -319,6 +319,27 @@
 
 .method { margin: 0; padding-left: 1.3em; display: grid; gap: var(--sp-3); max-width: 72ch; }
 
+/* 관측값 이상 탐지 (UV-A · UV-B) */
+.results + .section { margin-top: var(--sp-7); }
+.obs-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-5); }
+.obs-date { padding-right: var(--sp-3); background-image: none; font-family: inherit; }
+.obs-output { margin-top: var(--sp-5); }
+.obs-result { max-width: 56rem; }
+.result--ok { border-top-color: var(--ok); }
+.result--neutral { border-top-color: var(--line-strong); }
+.obs-result__date { margin-top: var(--sp-1); font-size: var(--fs-sm); color: var(--ink-3); }
+.obs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  gap: var(--sp-3) var(--sp-4);
+  margin: var(--sp-4) 0 0;
+}
+.obs-stat dt { font-size: var(--fs-xs); color: var(--ink-3); }
+.obs-stat dd { margin: 2px 0 0; font-size: var(--fs-lg); font-weight: 700; }
+.obs-stat dd small { display: block; font-size: var(--fs-xs); font-weight: 500; color: var(--ink-3); }
+.obs-period { margin-top: var(--sp-2); font-size: var(--fs-xs); color: var(--ink-3); overflow-wrap: anywhere; }
+.obs-method { margin-top: var(--sp-5); font-size: var(--fs-sm); color: var(--ink-2); }
+
 /* ---------- 건강정보 ---------- */
 .toc {
   position: sticky;

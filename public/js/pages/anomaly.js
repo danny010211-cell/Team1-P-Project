@@ -8,6 +8,7 @@ import { panel } from '../components/panel.js';
 import { sampleBadge } from '../components/dataNotice.js';
 import { uvChip } from '../components/uvBand.js';
 import { isSampleData } from '../data/dataSource.js';
+import { mountUvObsAnomaly } from '../components/uvObsAnomaly.js';
 
 const ORDER = { high: 0, watch: 1, normal: 2, low: 3 };
 
@@ -89,6 +90,8 @@ export default {
 
         <ul class="results">${results.map((r) => resultCard(r, scaleMax)).join('')}</ul>
 
+        <div class="section" id="uv-obs-anomaly"></div>
+
         <div class="section">
           ${panel({
             title: '어떻게 판단하나요?',
@@ -113,6 +116,8 @@ export default {
           draw().then(() => main.querySelector(`[data-offset="${offset}"]`).focus());
         }),
       );
+
+      await mountUvObsAnomaly(main.querySelector('#uv-obs-anomaly'));
     }
 
     await draw();

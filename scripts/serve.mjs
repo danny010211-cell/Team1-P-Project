@@ -8,6 +8,8 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(fileURLToPath(new URL('../public', import.meta.url)));
+// 이상 탐지 화면이 읽는 실제 분석 결과 폴더 (읽기 전용, CSV만 제공)
+const PROCESSED = resolve(fileURLToPath(new URL('../data/processed', import.meta.url)));
 const PORT = Number(process.argv[2] || process.env.PORT || 5173);
 
 const TYPES = {
@@ -26,8 +28,10 @@ const TYPES = {
 const server = createServer(async (req, res) => {
   try {
     const urlPath = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-    let filePath = normalize(join(ROOT, urlPath));
-    if (!filePath.startsWith(ROOT)) {
+    const isProcessed = urlPath.startsWith('/data/processed/');
+    const base = isProcessed ? PROCESSED : ROOT;
+    let filePath = normalize(join(base, isProcessed ? urlPath.slice('/data/processed/'.length) : urlPath));
+    if (!filePath.startsWith(base) || (isProcessed && extname(filePath) !== '.csv')) {
       res.writeHead(403).end('Forbidden');
       return;
     }

@@ -6,7 +6,11 @@
   "type": "module",
   "scripts": {
     "start": "node scripts/serve.mjs",
-    "test": "node --test \"tests/**/*.test.mjs\""
+    "test": "node --test \"tests/**/*.test.mjs\"",
+    "uv:status": "node scripts/uv/collect.mjs status",
+    "uv:collect": "node scripts/uv/collect.mjs",
+    "uv:build": "node scripts/uv/build.mjs",
+    "uv:build:test": "node scripts/uv/build.mjs --synthetic"
   },
   "engines": {
     "node": ">=21"

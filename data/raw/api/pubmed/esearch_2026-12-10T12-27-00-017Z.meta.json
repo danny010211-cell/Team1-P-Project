@@ -1,0 +1,7 @@
+{
+  "request": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&retmode=json&retmax=20&sort=relevance&term=%28ultraviolet+rays%5BMeSH+Terms%5D+OR+ultraviolet+radiation%29+AND+%28skin+neoplasms%5BMeSH+Terms%5D+OR+sunburn+OR+cataract%29+AND+Korea",
+  "status": 200,
+  "content_type": "application/json; charset=UTF-8",
+  "collected_at": "2026-12-10T12:27:00.019Z",
+  "term": "(ultraviolet rays[MeSH Terms] OR ultraviolet radiation) AND (skin neoplasms[MeSH Terms] OR sunburn OR cataract) AND Korea"
+}
