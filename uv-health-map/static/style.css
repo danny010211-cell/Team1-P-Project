@@ -90,7 +90,7 @@ button { font: inherit; cursor: pointer; }
 .wx { text-align: right; font-size: 12px; color: var(--ink-2); }
 .wx b { font-size: 16px; color: var(--ink); }
 
-.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 14px; position: sticky; top: -16px; z-index: 5; background: var(--bg); padding: 6px 0; }
+.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; position: sticky; top: -16px; z-index: 5; background: var(--bg); padding: 6px 0; }
 .tab { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 9px 6px; font-weight: 600; color: var(--ink-2); font-size: 13px; }
 .tab b { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--surface-2); font-size: 11px; margin-right: 2px; }
 .tab.on { background: var(--ink); color: #fff; border-color: var(--ink); }
@@ -205,6 +205,43 @@ select { font: inherit; padding: 4px 6px; border-radius: 8px; border: 1px solid 
 .derm .d { color: var(--ink-3); white-space: nowrap; }
 .derm .t { color: var(--ink-3); }
 .disclaimer { font-size: 12px; color: var(--ink-2); background: #fff7ea; border: 1px solid #f2dcb4; border-radius: 10px; padding: 10px 12px; }
+
+/* 기능 2 추가: 연령대별 진료 현황 */
+.chips button small { font-weight: 500; opacity: .75; font-size: 11px; }
+.sub-chips { margin-top: 8px; }
+.agebar .r { background: #c9b7a6; }
+.agebar.hi { color: var(--ink); font-weight: 700; }
+.agebar.hi .r { background: var(--accent); }
+.sub-h { font-size: 13px; font-weight: 700; margin: 14px 0 4px; }
+.tips li.combo { color: var(--accent-ink); }
+
+/* 기능 4: 누적 노출 관리 */
+.dose-cond { font-size: 13px; color: var(--ink-2); background: var(--surface-2); border-radius: 10px; padding: 8px 10px; }
+.dose-cond small { color: var(--ink-3); }
+.dose-cond .link-btn { display: block; margin-top: 4px; }
+.row-lbl { font-size: 13px; font-weight: 700; color: var(--ink-2); margin: 12px 0 6px; }
+.row-lbl small { font-weight: 500; color: var(--ink-3); }
+.result .chip.st { display: inline-block; padding: 2px 9px; border-radius: 999px; color: #fff; font-size: 12px; margin-left: 6px; vertical-align: 2px; }
+.result .n small { font-size: 12px; color: var(--ink-3); font-weight: 600; }
+.warn-t { color: #b23a2b; font-weight: 600; }
+.dose-svg { width: 100%; height: auto; display: block; font-size: 10px; fill: var(--ink-3); }
+.dose-svg .axis { stroke: var(--line); }
+.dose-svg .uv-area { fill: #f3d9b8; opacity: .7; }
+.dose-svg .thr { stroke: #c0392b; stroke-dasharray: 5 4; stroke-width: 1.5; }
+.dose-svg .thr-t { fill: #c0392b; font-weight: 700; }
+.dose-svg .half { stroke: #e9b9a8; stroke-dasharray: 2 4; }
+.dose-svg .wk { stroke: #7b3fa0; stroke-dasharray: 3 3; }
+.dose-svg .wk-t { fill: #7b3fa0; font-weight: 700; }
+.dose-svg .ln-main { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+.dose-svg .ln-raw { fill: none; stroke: #9aa3ad; stroke-width: 1.8; stroke-dasharray: 4 3; }
+.dose-svg .cross { fill: #fff; stroke: #c0392b; stroke-width: 2.5; }
+table.sed, table.params { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.sed th, table.params th { text-align: left; color: var(--ink-3); font-weight: 600; font-size: 11px; padding: 4px 4px; border-bottom: 1px solid var(--line); }
+table.sed td, table.params td { padding: 4px; border-bottom: 1px solid var(--surface-2); color: var(--ink-2); vertical-align: top; }
+table.sed td i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+table.sed tr.cur td { font-weight: 800; color: var(--ink); background: #fff4e8; }
+table.params { margin-top: 10px; }
+table.params td:first-child { white-space: nowrap; font-weight: 600; }
 
 .loading { color: var(--ink-3); font-size: 13px; padding: 8px 0; }
 .err-msg { color: #b23a2b; font-size: 12.5px; }

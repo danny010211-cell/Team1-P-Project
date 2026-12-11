@@ -129,6 +129,69 @@ window.SKIN_OTHER = [
 ];
 window.SKIN_SOURCE = { label: "질병관리청 국가건강정보포털 (흑색종·피부암 항목)", url: KDCA };
 
+// 2-추가. 연령대별 예방수칙 (연령대별 진료 현황 카드와 함께 표시)
+// lows: 심평원·행안부 10세 단위 구간 중 이 연령대에 포함되는 시작 나이
+window.AGE_GROUPS = [
+  { id: "child", name: "영유아·어린이", range: "0–9세", lows: [0],
+    tips: ["6개월 미만 영아는 직사광선을 피하고 옷·그늘·유모차 차양으로 보호",
+      "모자·긴소매로 먼저 가리고, 자외선차단제는 보조 수단으로 (6개월 이상)",
+      "놀이터·운동장 활동은 10~15시를 피해 오전 이른 시간이나 늦은 오후로",
+      "어린 시절 일광화상은 성인기 흑색종 위험과 연관되므로 '화상 예방'이 가장 중요"],
+    src: "WHO Sun protection: a primary teaching resource · 질병관리청 국가건강정보포털" },
+  { id: "teen", name: "청소년", range: "10–19세", lows: [10],
+    tips: ["체육·동아리 등 야외활동 전 차단제, 땀 흘린 뒤 덧바르기",
+      "인공 선탠(태닝 기기)은 피하기 — WHO는 18세 미만 사용 금지를 권고",
+      "스포츠 경기·관람 때 모자·선글라스 함께 사용"],
+    src: "WHO Artificial tanning devices: public health interventions (2017)" },
+  { id: "young", name: "청년", range: "20–39세", lows: [20, 30],
+    tips: ["물놀이·캠핑·러닝 등 레저 활동 때 2시간마다 차단제 덧바르기",
+      "짧은 시간 강하게 타는 '간헐적 강한 노출'(휴가철 화상)을 피하기",
+      "태닝 목적의 장시간 일광욕·태닝 기기 피하기",
+      "일광화상이 생기면 추가 노출을 피하고 증상이 심하면 진료 받기"],
+    src: "WHO Global Solar UV Index 가이드 · 질병관리청 국가건강정보포털" },
+  { id: "middle", name: "중장년", range: "40–59세", lows: [40, 50],
+    tips: ["야외근로·등산·골프 등 장시간 활동 때 긴소매·챙 넓은 모자",
+      "누적 노출로 광노화·광선각화증이 늘어나는 시기 — 얼굴·목·손등 차단",
+      "점의 크기·모양·색 변화(ABCDE)를 정기적으로 스스로 살펴보기"],
+    src: "질병관리청 국가건강정보포털 (피부암·광선각화증)" },
+  { id: "senior", name: "고령층", range: "60세 이상", lows: [60, 70, 80],
+    tips: ["새로 생기거나 잘 낫지 않는 피부 병변이 있으면 피부과 상담",
+      "자외선 차단 선글라스(UV400)로 눈 보호 — 백내장 관련 위험요인 중 하나가 자외선",
+      "농작업 등 야외 작업 때 챙 넓은 모자·목 가리개, 한낮 작업 줄이기",
+      "더운 날에는 자외선과 함께 온열질환도 주의 (그늘·수분 섭취)"],
+    src: "질병관리청 국가건강정보포털 (피부암·백내장)" },
+];
+
+// 4. 누적 노출 관리 (SED) 계산 파라미터
+// verified: false 인 값은 문헌에서 흔히 쓰는 대표값을 넣어 둔 것 → 팀 문헌 검토 후 교체 (docs/누적노출_모형_파라미터.md)
+window.DOSE = {
+  // 1 SED = 100 J/m² 홍반가중 자외선량, UVI 1 = 0.025 W/m² → 1시간 노출 = UVI × 0.9 SED
+  sedJ: 100, uviW: 0.025,
+  constSrc: "WHO 외 Global Solar UV Index (2002), CIE S 007 (홍반 작용 스펙트럼), CIE 표준 홍반량(SED)",
+  // 피부 유형(Fitzpatrick)별 최소홍반량 MED (SED). 범위의 하한을 '예방 참고 기준'으로 사용 (보수적)
+  skinTypes: [
+    { id: "I", name: "I형", desc: "항상 화상, 전혀 타지 않음", med: 2, range: "2–3" },
+    { id: "II", name: "II형", desc: "쉽게 화상, 약간 탐", med: 2.5, range: "2.5–3" },
+    { id: "III", name: "III형", desc: "가끔 화상, 서서히 탐", med: 3, range: "3–5" },
+    { id: "IV", name: "IV형", desc: "드물게 화상, 잘 탐", med: 4.5, range: "4.5–6" },
+    { id: "V", name: "V형", desc: "거의 화상 없음, 짙게 탐", med: 6, range: "6–20" },
+    { id: "VI", name: "VI형", desc: "화상 없음", med: 10, range: "6–20" },
+  ],
+  skinSrc: "Fitzpatrick 피부 유형별 MED (Harrison & Young 2002, Photochem Photobiol Sci 등에서 인용되는 값)",
+  defaultSkin: "III", // 한국인은 주로 III~IV형
+  // 활동별 노출비율: 수평면 주변 자외선량 대비 실제 몸(노출 부위)이 받는 비율 + 실제 야외에 머무는 비율
+  exposureRatio: { daily: 0.15, hiking: 0.5, worker: 0.4, child: 0.35, ski: 0.5, water: 0.6, sport: 0.5 },
+  exposureSrc: "개인 자외선 선량계(dosimeter) 연구의 수평면 대비 노출 비율 범위를 참고한 대표값",
+  // 보호 수단
+  shade: 0.5,            // 그늘: 자외선 약 50% 감소 (나무·파라솔 그늘, 산란광은 남음)
+  spfEffective: 1 / 3,   // 실제 바르는 양이 시험량보다 적어 체감 SPF는 표시값의 약 1/3 수준
+  protectSrc: "WHO Sun protection 안내(그늘), 차단제 실사용량 연구(시험량 2 mg/cm² 대비 실제 0.5~1 mg/cm²)",
+  // 야외근로자 참고: ICNIRP 노출한계 30 J/m²(유효, 8시간) ≈ 홍반가중 약 1~1.3 SED → 1 SED를 근로자 참고선으로 사용
+  workerLimit: 1.0,
+  workerSrc: "ICNIRP Guidelines on limits of exposure to UV radiation (2004)",
+  verified: false,
+};
+
 // 질환 통계에서 보여줄 상병 (심평원 질병정보서비스)
 window.DISEASE_INFO = {
   L55: { short: "일광화상", type: "급성 · 피부", why: "자외선 과다 노출의 가장 직접적인 결과" },

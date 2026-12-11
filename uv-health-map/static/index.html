@@ -46,8 +46,9 @@
 
     <nav class="tabs" role="tablist">
       <button class="tab on" data-tab="env"><b>1</b> 환경 분석</button>
-      <button class="tab" data-tab="act"><b>2</b> 활동 맞춤 안내</button>
-      <button class="tab" data-tab="health"><b>3</b> 건강·질환 정보</button>
+      <button class="tab" data-tab="act"><b>2</b> 활동 안내</button>
+      <button class="tab" data-tab="health"><b>3</b> 건강·질환</button>
+      <button class="tab" data-tab="dose"><b>4</b> 누적 노출</button>
     </nav>
 
     <!-- 핵심 기능 1 -->
@@ -91,6 +92,14 @@
       <div class="card result" id="actResult"></div>
       <div class="card" id="actTips"></div>
       <div id="actEvidence"></div>
+
+      <div class="card" id="ageCard">
+        <h3>연령대별 진료 현황과 예방수칙</h3>
+        <div class="chips" id="ageChips"></div>
+        <div class="chips small sub-chips" id="ageDzChips"></div>
+        <div id="ageBody"></div>
+        <div id="ageTips"></div>
+      </div>
     </section>
 
     <!-- 핵심 기능 3 -->
@@ -121,6 +130,43 @@
       <p class="disclaimer">
         이 서비스는 공공데이터와 연구 근거를 바탕으로 한 <b>일반 건강정보</b>이며 진단이나 개인별 발병 확률을 제공하지 않습니다.
         증상이 있으면 전문의와 상담하세요.
+      </p>
+    </section>
+
+    <!-- 핵심 기능 4 -->
+    <section class="tabpane" id="tab-dose">
+      <div class="card">
+        <h3>나의 조건</h3>
+        <div class="dose-cond" id="doseCond"></div>
+        <div class="row-lbl">피부 유형 <small>(햇볕에 탔을 때 반응)</small></div>
+        <div class="chips small" id="skinChips"></div>
+        <div class="env-toggles">
+          <label class="tog"><input type="checkbox" id="protShade"> 그늘 위주 <small>약 50% 감소</small></label>
+          <label class="tog">자외선차단제
+            <select id="protSpf">
+              <option value="0">안 바름</option>
+              <option value="15">SPF 15</option>
+              <option value="30">SPF 30</option>
+              <option value="50">SPF 50+</option>
+            </select></label>
+        </div>
+      </div>
+      <div class="card result" id="doseResult"></div>
+      <div class="card">
+        <h3>시간에 따른 나의 예상 누적 노출량</h3>
+        <div id="doseChart"></div>
+      </div>
+      <div class="card">
+        <h3>자외선지수별 노출 기준 도달 시간</h3>
+        <div id="sedTable"></div>
+      </div>
+      <div class="card">
+        <h3>계산 방법</h3>
+        <div id="doseMethod"></div>
+      </div>
+      <p class="disclaimer">
+        누적 노출량은 기상청 예보와 국제 기준을 이용한 <b>참고용 추정치</b>입니다. 실제 노출은 옷차림·자세·구름 변화에 따라 달라지며,
+        '예방 참고 기준'은 피부가 붉어질 수 있는 일반적인 수준을 뜻할 뿐 개인의 화상·질환 여부를 판단하지 않습니다.
       </p>
     </section>
   </aside>

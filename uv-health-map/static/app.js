@@ -18,6 +18,10 @@ const state = {
   disease: "L55",
   diseaseArea: {},       // code -> /api/disease/area 결과
   levelView: null,
+  ageGroup: "young",     // 연령대별 진료 현황 카드
+  ageDisease: "L55",
+  ageRate: {},           // code -> /api/disease/agerate 결과
+  skin: "III",           // 누적 노출: 피부 유형
 };
 
 const levelOf = (uvi) => UV_LEVELS.find((l) => uvi >= l.min && uvi <= l.max) || UV_LEVELS[0];
@@ -97,7 +101,7 @@ function drawLegend() {
     const dz = state.diseaseArea[state.disease];
     h = `<b>${esc(DISEASE_INFO[state.disease].short)} 진료인원<br>인구 10만 명당 ${dz ? "(" + dz.year + "년)" : ""}</b>` +
       `<div class="sw"><i style="background:rgb(244,190,140)"></i>적음</div><div class="sw"><i style="background:rgb(140,40,30)"></i>많음</div>` +
-      `<div class="note">건강보험심사평가원 질병정보 · 인구는 근사값</div>`;
+      `<div class="note">건강보험심사평가원 질병정보 ÷ ${esc(dz?.popSource || "인구")}</div>`;
   }
   $("#legend").innerHTML = h;
 }
@@ -282,23 +286,14 @@ function setActivity(id) {
   $("#envWater").checked = !!a.env.water;
   $("#envAlt").value = a.env.altitude || 0;
   $("#altOut").textContent = $("#envAlt").value + " m";
+  if (id === "child" && state.ageGroup !== "child") { state.ageGroup = "child"; renderAge(); }
   renderActivity();
 }
 
-function renderActivity() {
-  const s = state.selected;
-  if (!s) return;
-  const a = ACTIVITIES.find((x) => x.id === state.activity);
+// 활동 시간·환경 선택값 (② 탭 입력을 ④ 누적 노출 계산에서도 함께 사용)
+function actInputs() {
   let h0 = +$("#hStart").value, h1 = +$("#hEnd").value;
   if (h1 < h0) [h0, h1] = [h1, h0];
-  // 활동 시간과 겹치는 3시간 구간(예보 시각 t ~ t+3)
-  const inWin = s.uv.slots.filter((x) => x.time.startsWith(s.targetDay)).filter((x) => {
-    const h = +x.time.slice(11, 13);
-    return h + 3 > h0 && h <= h1;
-  });
-  const base = inWin.length ? Math.max(...inWin.map((x) => x.uvi)) : s.absolute.uvi;
-  const peak = inWin.find((x) => x.uvi === base);
-
   const F = ENV_FACTORS;
   const reasons = [];
   let refl = 0;
@@ -308,7 +303,21 @@ function renderActivity() {
   const alt = +$("#envAlt").value;
   const altF = 1 + (alt / 1000) * F.altitudePer1000;
   if (alt) reasons.push(`고도 ${alt}m +${Math.round((altF - 1) * 100)}%`);
-  const mult = (1 + refl) * altF;
+  return { h0, h1, reasons, mult: (1 + refl) * altF };
+}
+
+function renderActivity() {
+  const s = state.selected;
+  if (!s) return;
+  const a = ACTIVITIES.find((x) => x.id === state.activity);
+  const { h0, h1, reasons, mult } = actInputs();
+  // 활동 시간과 겹치는 3시간 구간(예보 시각 t ~ t+3)
+  const inWin = s.uv.slots.filter((x) => x.time.startsWith(s.targetDay)).filter((x) => {
+    const h = +x.time.slice(11, 13);
+    return h + 3 > h0 && h <= h1;
+  });
+  const base = inWin.length ? Math.max(...inWin.map((x) => x.uvi)) : s.absolute.uvi;
+  const peak = inWin.find((x) => x.uvi === base);
   const adj = Math.round(base * mult * 10) / 10;
   const lvB = levelOf(base), lvA = levelOf(Math.round(adj));
 
@@ -328,6 +337,267 @@ function renderActivity() {
   $("#actEvidence").innerHTML = a.evidence.map((e) => `
     <article class="evi"><div class="tag">연구 근거 · ${esc(a.name)}</div>
       <p>${esc(e.claim)}</p><a href="${e.url}" target="_blank" rel="noopener">${esc(e.cite)} ↗</a></article>`).join("");
+  renderAgeTips();
+  renderDose();
+}
+
+// ------------------------------------------------------------------ 기능 2 추가: 연령대별 진료 현황과 예방수칙
+function initAge() {
+  $("#ageChips").innerHTML = AGE_GROUPS.map((g) => `<button data-id="${g.id}">${g.name}<small> ${g.range}</small></button>`).join("");
+  $("#ageDzChips").innerHTML = Object.entries(DISEASE_INFO).map(([c, d]) => `<button data-c="${c}">${d.short}</button>`).join("");
+  $("#ageChips").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    state.ageGroup = b.dataset.id;
+    renderAge();
+  });
+  $("#ageDzChips").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    state.ageDisease = b.dataset.c;
+    renderAge();
+  });
+}
+
+async function renderAge() {
+  const g = AGE_GROUPS.find((x) => x.id === state.ageGroup);
+  const code = state.ageDisease;
+  document.querySelectorAll("#ageChips button").forEach((b) => b.classList.toggle("on", b.dataset.id === g.id));
+  document.querySelectorAll("#ageDzChips button").forEach((b) => b.classList.toggle("on", b.dataset.c === code));
+  renderAgeTips();
+  const box = $("#ageBody");
+  box.innerHTML = '<div class="loading">심평원 진료인원 · 행정안전부 주민등록인구 불러오는 중…</div>';
+  try {
+    if (!state.ageRate[code]) {
+      const url = `/api/disease/agerate?code=${code}`;
+      state.ageRate[code] = await api(url).catch(() => api(url)); // 기관 서버 일시 지연 시 한 번 더
+    }
+    const d = state.ageRate[code];
+    if (state.ageDisease !== code || state.ageGroup !== g.id) return;
+    const sel = d.groups.filter((x) => g.lows.includes(x.lo));
+    const pts = sel.reduce((s, x) => s + x.patients, 0);
+    const pop = sel.reduce((s, x) => s + x.population, 0);
+    const rate = pop ? (pts / pop) * 1e5 : null;
+    const ratio = rate != null && d.overall ? rate / d.overall : null;
+    const max = Math.max(...d.groups.map((x) => x.per100k || 0));
+    const top = d.groups.reduce((a, b) => ((b.per100k || 0) > (a.per100k || 0) ? b : a));
+    const info = DISEASE_INFO[code];
+    const ym = `${d.popYm.slice(0, 4)}.${d.popYm.slice(4)}`;
+    box.innerHTML = `
+      <div class="dz-sum">
+        <div><div class="k">${esc(g.name)} 10만 명당</div><div class="n">${rate != null ? rate.toFixed(1) : "-"}<small>명</small></div></div>
+        <div><div class="k">전 연령 10만 명당</div><div class="n">${d.overall}<small>명</small></div></div>
+        <div><div class="k">전 연령 대비</div><div class="n">${ratio != null ? ratio.toFixed(2) : "-"}<small>배</small></div></div>
+      </div>
+      <div class="agebars">${d.groups.map((x) => `
+        <div class="agebar${g.lows.includes(x.lo) ? " hi" : ""}"><span>${x.label}</span>
+          <span class="track" title="진료 ${x.patients.toLocaleString()}명 · 인구 ${x.population.toLocaleString()}명"><i class="r" style="width:${max ? ((x.per100k || 0) / max) * 100 : 0}%"></i></span>
+          <span class="cnt">${x.per100k ?? "-"}</span></div>`).join("")}</div>
+      <p class="dz-note"><b>${esc(info.short)}</b>은(는) 인구 대비 <b>${top.label}</b>에서 진료가 가장 많았습니다.
+        값 = 연령대 진료인원 ÷ 연령대 인구 × 10만 (전국, 남녀 합계).<br>
+        출처: 건강보험심사평가원 질병정보서비스 ${d.year}년 진료인원 ÷ 행정안전부 주민등록인구 ${ym}.
+        진료인원은 병원 이용을 반영하므로 실제 발생 규모나 개인의 위험을 뜻하지 않습니다.</p>`;
+  } catch (e) {
+    box.innerHTML = `<p class="err-msg">연령대별 통계를 불러오지 못했습니다 (${esc(e.message)}). 기관 서버가 혼잡할 수 있습니다.
+      <button class="link-btn" id="ageRetry">다시 시도</button></p>`;
+    $("#ageRetry").addEventListener("click", renderAge);
+  }
+}
+
+function renderAgeTips() {
+  const g = AGE_GROUPS.find((x) => x.id === state.ageGroup);
+  const a = ACTIVITIES.find((x) => x.id === state.activity);
+  const extra = a.id !== "daily" && a.id !== "child" ? `<li class="combo"><b>${esc(a.name)}</b>을(를) 할 때: ${esc(a.tips[0])}</li>` : "";
+  $("#ageTips").innerHTML = `<div class="sub-h">${esc(g.name)}(${g.range}) 예방수칙</div>
+    <ul class="tips">${g.tips.map((t) => `<li>${esc(t)}</li>`).join("")}${extra}</ul>
+    <p class="src">출처: ${esc(g.src)}</p>`;
+}
+
+// ------------------------------------------------------------------ 핵심 기능 4: 누적 노출 관리 (SED)
+function initDose() {
+  state.skin = DOSE.defaultSkin;
+  $("#skinChips").innerHTML = DOSE.skinTypes.map((t) => `<button data-id="${t.id}" title="${esc(t.desc)}">${t.name}<small> ${esc(t.desc)}</small></button>`).join("");
+  $("#skinChips").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    state.skin = b.dataset.id;
+    renderDose();
+  });
+  ["#protShade", "#protSpf"].forEach((s) => $(s).addEventListener("change", renderDose));
+}
+
+// 일출·일몰(시, KST) 근사: 태양 적위 + 경도 보정 (균시차 무시)
+function sunTimes(lat, lon, dateStr) {
+  const d = new Date(dateStr + "T00:00:00Z");
+  const doy = Math.floor((d - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5);
+  const decl = (23.44 * Math.PI / 180) * Math.sin((2 * Math.PI * (284 + doy)) / 365);
+  const phi = lat * Math.PI / 180;
+  const H = Math.acos(Math.max(-1, Math.min(1, -Math.tan(phi) * Math.tan(decl)))) * 180 / Math.PI / 15;
+  const noon = 12 + (135 - lon) / 15;
+  return { rise: noon - H, set: noon + H };
+}
+
+// 3시간 간격 예보 → 시각별 자외선지수 (선형 보간, 일출·일몰에 0)
+function uviAt(t, pts) {
+  if (t <= pts[0][0] || t >= pts[pts.length - 1][0]) return 0;
+  for (let i = 1; i < pts.length; i++) {
+    if (t <= pts[i][0]) {
+      const [t0, v0] = pts[i - 1], [t1, v1] = pts[i];
+      return v0 + ((v1 - v0) * (t - t0)) / (t1 - t0);
+    }
+  }
+  return 0;
+}
+
+function fmtMin(m) {
+  if (!isFinite(m) || m > 600) return "10시간 이상";
+  m = Math.round(m);
+  return m < 60 ? `${m}분` : `${Math.floor(m / 60)}시간${m % 60 ? " " + (m % 60) + "분" : ""}`;
+}
+const fmtClock = (t) => `${Math.floor(t)}:${String(Math.round((t % 1) * 60)).padStart(2, "0")}`;
+
+function computeDose() {
+  const s = state.selected;
+  const a = ACTIVITIES.find((x) => x.id === state.activity);
+  const inp = actInputs();
+  const skin = DOSE.skinTypes.find((x) => x.id === state.skin);
+  const sun = sunTimes(state.point?.lat ?? s.region.lat, state.point?.lon ?? s.region.lon, s.targetDay);
+  const base = new Date(s.targetDay + "T00:00:00+09:00").getTime();
+  const pts = [[sun.rise, 0]];
+  s.uv.slots.forEach((x) => {
+    const h = (new Date(x.time + ":00+09:00").getTime() - base) / 36e5;
+    if (h > sun.rise && h < sun.set) pts.push([h, x.uvi]);
+  });
+  pts.push([sun.set, 0]);
+  const er = DOSE.exposureRatio[a.id] ?? 0.3;
+  const spf = +$("#protSpf").value;
+  const prot = ($("#protShade").checked ? 1 - DOSE.shade : 1) / (spf ? Math.max(1, spf * DOSE.spfEffective) : 1);
+  const perHour = (3600 * DOSE.uviW) / DOSE.sedJ; // UVI 1로 1시간 = 0.9 SED
+  const personal = er * inp.mult;
+  const step = 5 / 60;
+  const series = [];
+  let cumRaw = 0, cumProt = 0, cross = null, crossRaw = null;
+  for (let t = inp.h0; t <= inp.h1 + 1e-9; t += step) {
+    if (t > inp.h0) {
+      const u = uviAt(t - step / 2, pts);
+      const dose = u * perHour * step * personal;
+      cumRaw += dose;
+      cumProt += dose * prot;
+      if (crossRaw == null && cumRaw >= skin.med) crossRaw = t;
+      if (cross == null && cumProt >= skin.med) cross = t;
+    }
+    series.push({ t, uvi: uviAt(t, pts), raw: cumRaw, prot: cumProt });
+  }
+  const peakU = Math.max(0, ...series.map((x) => x.uvi));
+  return { a, inp, skin, er, spf, prot, personal, perHour, series, pts, sun, cumRaw, cumProt, cross, crossRaw, peakU,
+    protected: prot < 1, worker: a.id === "worker" };
+}
+
+function renderDose() {
+  if (!state.selected || !$("#doseResult")) return;
+  const r = computeDose();
+  const { a, inp, skin } = r;
+  document.querySelectorAll("#skinChips button").forEach((b) => b.classList.toggle("on", b.dataset.id === skin.id));
+  $("#doseCond").innerHTML = `<b>${esc(a.name)}</b> · ${inp.h0}시~${inp.h1}시 · 환경 보정 ×${inp.mult.toFixed(2)}
+    ${inp.reasons.length ? `<small>(${esc(inp.reasons.join(", "))})</small>` : ""}
+    <button class="link-btn" id="doseToAct">② 탭에서 활동·시간·환경 바꾸기 →</button>`;
+  $("#doseToAct").addEventListener("click", () => document.querySelector('.tab[data-tab="act"]').click());
+
+  const final = r.protected ? r.cumProt : r.cumRaw;
+  const pct = (final / skin.med) * 100;
+  const st = pct >= 100 ? { k: "over", t: "예방 참고 기준 초과 예상", c: "#c0392b" }
+    : pct >= 50 ? { k: "warn", t: "주의 — 기준의 절반 이상", c: "#e06c1f" }
+    : { k: "ok", t: "기준 이내", c: "#3a9d5d" };
+  const crossT = r.protected ? r.cross : r.crossRaw;
+  const peakMin = r.peakU > 0 ? (skin.med / (r.peakU * r.perHour * r.personal * r.prot)) * 60 : Infinity;
+  const workerOver = r.worker && final > DOSE.workerLimit;
+  $("#doseResult").innerHTML = `
+    <div class="headline">나의 예상 누적 노출량 <span class="chip st" style="background:${st.c}">${st.t}</span></div>
+    <div class="nums">
+      <div class="num"><div class="k">예상 누적 노출</div><div class="n" style="color:${st.c}">${final.toFixed(1)}<small> SED</small></div>
+        <div class="k">${r.protected ? `보호 안 하면 ${r.cumRaw.toFixed(1)} SED` : "보호 수단 미적용"}</div></div>
+      <div class="num"><div class="k">${skin.name} 예방 참고 기준</div><div class="n">${skin.med}<small> SED</small></div>
+        <div class="k">기준의 <b>${Math.round(pct)}%</b></div></div>
+      <div class="num"><div class="k">기준 도달 예상</div><div class="n">${crossT ? fmtClock(crossT) : "-"}</div>
+        <div class="k">${crossT ? "이 시각 이후 추가 노출 줄이기" : "활동 시간 안에는 도달 안 함"}</div></div>
+    </div>
+    <div class="why">한낮 최고 지수(${r.peakU.toFixed(1)}) 기준으로 지금 조건에서 <b>${fmtMin(peakMin)}</b>이면 ${skin.name} 기준에 도달합니다.
+      ${workerOver ? `<br><span class="warn-t">야외근로 참고선(ICNIRP 노출한계 ≈ ${DOSE.workerLimit} SED)을 넘는 노출이 예상됩니다. 그늘 휴식·교대 배치·보호구를 고려하세요.</span>` : ""}
+      ${pct >= 100 && !r.protected ? "<br>그늘·자외선차단제를 선택하면 얼마나 줄어드는지 바로 확인할 수 있습니다." : ""}</div>`;
+
+  renderDoseChart(r);
+  renderSedTable(r);
+  renderDoseMethod(r);
+}
+
+function renderDoseChart(r) {
+  const W = 340, H = 190, L = 34, R = 10, T = 12, B = 26;
+  const { series, skin, inp } = r;
+  const yMax = Math.max(skin.med * 1.25, r.cumRaw * 1.08, r.worker ? DOSE.workerLimit * 1.2 : 0, 0.5);
+  const x = (t) => L + ((t - inp.h0) / Math.max(1, inp.h1 - inp.h0)) * (W - L - R);
+  const y = (v) => H - B - (v / yMax) * (H - T - B);
+  const line = (k) => series.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)},${y(p[k]).toFixed(1)}`).join("");
+  const uMax = Math.max(1, ...series.map((p) => p.uvi));
+  const area = `M${x(inp.h0)},${H - B}` + series.map((p) => `L${x(p.t).toFixed(1)},${(H - B - (p.uvi / uMax) * (H - T - B) * 0.35).toFixed(1)}`).join("") + `L${x(inp.h1)},${H - B}Z`;
+  const ticks = [];
+  const stepH = inp.h1 - inp.h0 > 8 ? 2 : 1;
+  for (let h = inp.h0; h <= inp.h1; h += stepH) ticks.push(`<text x="${x(h)}" y="${H - 8}" text-anchor="middle">${h}시</text>`);
+  const yt = [0, skin.med, Math.floor(yMax)].filter((v, i, arr) => i === 0 || Math.abs(y(v) - y(arr[i - 1])) > 14)
+    .map((v) => `<text x="${L - 4}" y="${y(v) + 3}" text-anchor="end">${+v.toFixed(1)}</text>`).join("");
+  const crossT = r.protected ? r.cross : r.crossRaw;
+  $("#doseChart").innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" class="dose-svg" role="img" aria-label="시간에 따른 누적 노출량 그래프">
+      <path d="${area}" class="uv-area"/>
+      <line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" class="axis"/>
+      <line x1="${L}" x2="${W - R}" y1="${y(skin.med)}" y2="${y(skin.med)}" class="thr"/>
+      <text x="${W - R}" y="${y(skin.med) - 4}" text-anchor="end" class="thr-t">${skin.name} 기준 ${skin.med} SED</text>
+      <line x1="${L}" x2="${W - R}" y1="${y(skin.med / 2)}" y2="${y(skin.med / 2)}" class="half"/>
+      ${r.worker ? `<line x1="${L}" x2="${W - R}" y1="${y(DOSE.workerLimit)}" y2="${y(DOSE.workerLimit)}" class="wk"/>
+        <text x="${W - R}" y="${y(DOSE.workerLimit) + 11}" text-anchor="end" class="wk-t">근로자 참고선 ${DOSE.workerLimit} SED</text>` : ""}
+      ${r.protected ? `<path d="${line("raw")}" class="ln-raw"/>` : ""}
+      <path d="${line(r.protected ? "prot" : "raw")}" class="ln-main"/>
+      ${crossT ? `<circle cx="${x(crossT)}" cy="${y(skin.med)}" r="4.5" class="cross"/>` : ""}
+      ${ticks.join("")}${yt}
+    </svg>
+    <div class="dz-legend"><span><i style="background:var(--accent)"></i>${r.protected ? "보호 적용" : "나의 누적 노출"}</span>
+      ${r.protected ? '<span><i style="background:#9aa3ad"></i>보호 안 할 때</span>' : ""}
+      <span><i style="background:#c0392b"></i>예방 참고 기준</span><span><i style="background:#f3d9b8"></i>시간대별 자외선지수</span></div>`;
+}
+
+function renderSedTable(r) {
+  const peak = Math.round(r.peakU);
+  const k = r.personal * r.prot;
+  $("#sedTable").innerHTML = `<table class="sed">
+    <thead><tr><th>지수</th><th>1 SED 도달<br><small>맨살·수평면</small></th><th>${r.skin.name} 기준 도달<br><small>맨살·수평면</small></th><th>내 조건 반영<br><small>활동·환경·보호</small></th></tr></thead>
+    <tbody>${Array.from({ length: 11 }, (_, i) => i + 1).map((u) => {
+      const one = 60 / (u * r.perHour);
+      return `<tr class="${u === peak ? "cur" : ""}"><td><i style="background:${levelOf(u).color}"></i>${u}${u === 11 ? "+" : ""}</td>
+        <td>${fmtMin(one)}</td><td>${fmtMin(one * r.skin.med)}</td><td>${fmtMin((one * r.skin.med) / k)}</td></tr>`;
+    }).join("")}</tbody></table>
+    <p class="src">1 SED 도달 시간(분) = 100 J/m² ÷ (지수 × 0.025 W/m²) ÷ 60 ≈ 66.7 ÷ 지수. 굵은 줄은 오늘 이 지역 한낮 최고 지수입니다.</p>`;
+}
+
+function renderDoseMethod(r) {
+  const badge = DOSE.verified ? "" : '<span class="badge">문헌 확인 필요</span>';
+  const spfTxt = r.spf ? `SPF ${r.spf} × ${DOSE.spfEffective.toFixed(2)} → ÷${Math.max(1, r.spf * DOSE.spfEffective).toFixed(1)}` : "차단제 없음";
+  $("#doseMethod").innerHTML = `
+    <ol class="steps">
+      <li>기상청 3시간 간격 자외선지수 예보를 선형 보간 (일출 ${fmtClock(r.sun.rise)}·일몰 ${fmtClock(r.sun.set)}에 0)</li>
+      <li>주변 노출량: 지수 1로 1시간 = 0.025 W/m² × 3,600초 ÷ 100 J/m² = <code>0.9 SED</code></li>
+      <li>개인 보정: 활동 노출비율 <code>${r.er}</code> × 환경 보정 <code>${r.inp.mult.toFixed(2)}</code>
+        ${r.protected ? ` × 보호 <code>${r.prot.toFixed(3)}</code> (${$("#protShade").checked ? "그늘 ×0.5, " : ""}${spfTxt})` : ""}</li>
+      <li>${r.inp.h0}시~${r.inp.h1}시를 5분 단위로 더함 → <code>${(r.protected ? r.cumProt : r.cumRaw).toFixed(2)} SED</code></li>
+      <li>${r.skin.name} 최소홍반량(MED ${r.skin.range} SED)의 하한 <code>${r.skin.med} SED</code>와 비교 → 50% 이상 주의, 100% 이상 초과</li>
+    </ol>
+    <table class="params">
+      <tr><th>항목</th><th>값</th><th>근거</th></tr>
+      <tr><td>SED 정의 · 지수 환산</td><td>100 J/m² · 0.025 W/m²</td><td>${esc(DOSE.constSrc)}</td></tr>
+      <tr><td>피부 유형별 기준(MED)</td><td>${r.skin.name} ${r.skin.med} SED</td><td>${esc(DOSE.skinSrc)} ${badge}</td></tr>
+      <tr><td>활동 노출비율</td><td>${esc(r.a.name)} ${r.er}</td><td>${esc(DOSE.exposureSrc)} ${badge}</td></tr>
+      <tr><td>반사·고도 보정</td><td>×${r.inp.mult.toFixed(2)}</td><td>${esc(WHO_GUIDE_NAME)}</td></tr>
+      <tr><td>그늘 · 차단제 효과</td><td>×0.5 · SPF×1/3</td><td>${esc(DOSE.protectSrc)} ${badge}</td></tr>
+      <tr><td>야외근로자 참고선</td><td>${DOSE.workerLimit} SED</td><td>${esc(DOSE.workerSrc)} ${badge}</td></tr>
+    </table>`;
 }
 
 // ------------------------------------------------------------------ 핵심 기능 3: 건강영향·질환 정보
@@ -413,7 +683,7 @@ async function renderDisease() {
           <span class="cnt">${(v.m + v.f).toLocaleString()}</span></div>`).join("")}</div>
       <div class="dz-legend"><span><i style="background:#5b84b8"></i>남</span><span><i style="background:#e0896a"></i>여</span></div>
       <p class="dz-note">출처: 건강보험심사평가원 질병정보서비스 (${area.year}년 진료인원). 진료인원은 지역의 질환 부담을 보여주는 맥락 정보이며,
-        자외선만의 영향이나 개인의 발병 위험을 뜻하지 않습니다. 인구 10만 명당 값은 시·도 인구 근사값으로 계산했습니다.
+        자외선만의 영향이나 개인의 발병 위험을 뜻하지 않습니다. 인구 10만 명당 값의 분모: ${esc(area.popSource)}.
         <button class="link-btn" id="dzToMap">지도에서 시·도별 비교 보기 →</button></p>`;
     $("#dzToMap").addEventListener("click", () => document.querySelector('.seg button[data-layer="disease"]').click());
     if (state.layer === "disease") drawRegions();
@@ -461,8 +731,11 @@ document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () 
 
 // ------------------------------------------------------------------ 시작
 (async function init() {
+  initAge();
+  initDose();
   initActivity();
   initHealth();
+  renderAge();
   try {
     const ov = await api("/api/overview");
     state.overview = ov.regions;
