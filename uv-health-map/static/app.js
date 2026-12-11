@@ -161,7 +161,6 @@ async function selectPoint(lat, lon, areaNo) {
   } catch (e) {
     state.weather = null;
   }
-  await elevP;
   renderPlace();
   renderSnow();
   // 눈이 쌓였을 가능성이 높으면 활동 안내의 '눈 위' 보정을 자동으로 켬
@@ -797,11 +796,10 @@ document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () 
 
 // ------------------------------------------------------------------ 시작
 (async function init() {
-  initAge();
-  initDose();
-  initActivity();
-  initHealth();
-  setAgeGroup(state.ageGroup);
+  // 한 부분이 실패해도 나머지 기능은 동작하도록 각각 분리
+  [initAge, initDose, initActivity, initHealth, () => setAgeGroup(state.ageGroup)].forEach((fn) => {
+    try { fn(); } catch (e) { console.error("초기화 실패:", fn.name, e); }
+  });
   $("#uvTypes").innerHTML = `<details class="more inner" open><summary>자외선 A·B란?</summary><dl>${UV_TYPES.map((t) =>
     `<dt>${t.k} <small>${t.nm}</small></dt><dd>${esc(t.d)}</dd>`).join("")}</dl>
     <p class="src">출처: ${esc(WHO_GUIDE_NAME)} · 질병관리청 국가건강정보포털</p></details>`;
