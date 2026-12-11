@@ -78,15 +78,6 @@ window.ACTIVITIES = [
       { claim: "직업적 자외선 노출은 기저세포암 위험 증가와도 연관되었습니다(메타분석, 통합 오즈비 약 1.4).",
         cite: "Bauer A 외 (2011). Br J Dermatol", url: pubmed("Occupational solar UV exposure is a relevant risk factor for basal cell carcinoma") },
     ] },
-  { id: "child", name: "어린이", hours: [10, 16], env: {},
-    focus: "어린 시절 노출과 일광화상",
-    tips: ["놀이터·운동장 활동은 오전 이른 시간이나 늦은 오후로", "모자·긴소매로 먼저 가리고 차단제는 보조", "6개월 미만 영아는 직사광선을 피하고 옷·그늘로 보호", "땀·물놀이 뒤 차단제 다시 바르기"],
-    evidence: [
-      { claim: "어린 시절의 햇빛 노출은 이후 흑색종 위험과 관련된다는 체계적 고찰 결과가 있습니다.",
-        cite: "Whiteman DC 외 (2001). Cancer Causes Control", url: pubmed("Childhood sun exposure as a risk factor for melanoma: a systematic review of epidemiologic studies") },
-      { claim: "일광화상 경험은 생애 어느 시기든 흑색종 위험 증가와 연관되었습니다(메타분석).",
-        cite: "Dennis LK 외 (2008). Ann Epidemiol", url: pubmed("Sunburns and risk of cutaneous melanoma: does age matter? A comprehensive meta-analysis") },
-    ] },
   { id: "ski", name: "스키·스노보드", hours: [9, 16], env: { snow: true, altitude: 1000 },
     focus: "눈 반사 + 고도 = 겨울에도 높은 노출",
     tips: ["겨울이라도 고글·선글라스 필수 (설맹 예방)", "얼굴 아래쪽(턱·코 밑)도 반사광에 노출되므로 차단제", "리프트 대기 중에도 노출이 계속됨", "흐린 날에도 자외선은 상당 부분 통과"],
@@ -129,6 +120,13 @@ window.SKIN_OTHER = [
 ];
 window.SKIN_SOURCE = { label: "질병관리청 국가건강정보포털 (흑색종·피부암 항목)", url: KDCA };
 
+// 자외선 종류 (WHO, Global Solar UV Index 가이드 · 질병관리청)
+window.UV_TYPES = [
+  { k: "UV-B", nm: "280–315nm", d: "피부 겉층(표피)에 주로 작용하며 일광화상의 주원인입니다. 한낮·여름에 특히 강하고, 피부암·백내장과 관련됩니다. 자외선지수는 주로 UV-B의 영향을 반영합니다." },
+  { k: "UV-A", nm: "315–400nm", d: "땅에 닿는 자외선의 대부분(약 95%)입니다. 피부 깊이(진피)까지 들어가 주름·색소침착 같은 광노화를 일으키고, 구름·유리창을 잘 통과합니다." },
+  { k: "UV-C", nm: "100–280nm", d: "오존층에서 흡수되어 땅에 거의 도달하지 않습니다." },
+];
+
 // 2-추가. 연령대별 예방수칙 (연령대별 진료 현황 카드와 함께 표시)
 // lows: 심평원·행안부 10세 단위 구간 중 이 연령대에 포함되는 시작 나이
 window.AGE_GROUPS = [
@@ -136,8 +134,15 @@ window.AGE_GROUPS = [
     tips: ["6개월 미만 영아는 직사광선을 피하고 옷·그늘·유모차 차양으로 보호",
       "모자·긴소매로 먼저 가리고, 자외선차단제는 보조 수단으로 (6개월 이상)",
       "놀이터·운동장 활동은 10~15시를 피해 오전 이른 시간이나 늦은 오후로",
+      "땀·물놀이 뒤에는 차단제 다시 바르기",
       "어린 시절 일광화상은 성인기 흑색종 위험과 연관되므로 '화상 예방'이 가장 중요"],
-    src: "WHO Sun protection: a primary teaching resource · 질병관리청 국가건강정보포털" },
+    src: "WHO Sun protection: a primary teaching resource · 질병관리청 국가건강정보포털",
+    evidence: [
+      { claim: "어린 시절의 햇빛 노출은 이후 흑색종 위험과 관련된다는 체계적 고찰 결과가 있습니다.",
+        cite: "Whiteman DC 외 (2001). Cancer Causes Control", url: pubmed("Childhood sun exposure as a risk factor for melanoma: a systematic review of epidemiologic studies") },
+      { claim: "일광화상 경험은 생애 어느 시기든 흑색종 위험 증가와 연관되었습니다(메타분석).",
+        cite: "Dennis LK 외 (2008). Ann Epidemiol", url: pubmed("Sunburns and risk of cutaneous melanoma: does age matter? A comprehensive meta-analysis") },
+    ] },
   { id: "teen", name: "청소년", range: "10–19세", lows: [10],
     tips: ["체육·동아리 등 야외활동 전 차단제, 땀 흘린 뒤 덧바르기",
       "인공 선탠(태닝 기기)은 피하기 — WHO는 18세 미만 사용 금지를 권고",
@@ -180,7 +185,7 @@ window.DOSE = {
   skinSrc: "Fitzpatrick 피부 유형별 MED (Harrison & Young 2002, Photochem Photobiol Sci 등에서 인용되는 값)",
   defaultSkin: "III", // 한국인은 주로 III~IV형
   // 활동별 노출비율: 수평면 주변 자외선량 대비 실제 몸(노출 부위)이 받는 비율 + 실제 야외에 머무는 비율
-  exposureRatio: { daily: 0.15, hiking: 0.5, worker: 0.4, child: 0.35, ski: 0.5, water: 0.6, sport: 0.5 },
+  exposureRatio: { daily: 0.15, hiking: 0.5, worker: 0.4, ski: 0.5, water: 0.6, sport: 0.5 },
   exposureSrc: "개인 자외선 선량계(dosimeter) 연구의 수평면 대비 노출 비율 범위를 참고한 대표값",
   // 보호 수단
   shade: 0.5,            // 그늘: 자외선 약 50% 감소 (나무·파라솔 그늘, 산란광은 남음)

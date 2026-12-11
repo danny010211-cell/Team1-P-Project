@@ -215,6 +215,39 @@ select { font: inherit; padding: 4px 6px; border-radius: 8px; border: 1px solid 
 .sub-h { font-size: 13px; font-weight: 700; margin: 14px 0 4px; }
 .tips li.combo { color: var(--accent-ink); }
 
+.pane-title { font-size: 13px; font-weight: 800; color: var(--ink-2); margin: 0 2px 8px; }
+.h-sub { font-size: 12px; color: var(--ink-3); font-weight: 600; }
+
+/* 접었다 펴는 부가 정보 */
+details.more { margin-bottom: 12px; }
+details.more > summary { cursor: pointer; list-style: none; font-size: 13px; font-weight: 700; color: var(--accent-ink);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more > summary::before { content: "▸ "; }
+details.more[open] > summary::before { content: "▾ "; }
+details.more[open] > summary { margin-bottom: 8px; }
+details.more.inner { margin: 10px 0 0; }
+details.more.inner > summary { background: var(--surface-2); padding: 6px 10px; font-size: 12px; }
+
+/* 자외선 A·B */
+.uvtypes dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 11.5px; color: var(--ink-2); }
+.uvtypes dt { font-weight: 800; color: var(--ink); white-space: nowrap; }
+.uvtypes dt small { display: block; font-weight: 500; color: var(--ink-3); font-size: 10px; }
+.uvtypes dd { margin: 0; }
+
+/* 고도 자동 입력 · 산 검색 */
+.alt-src { font-size: 12px; color: var(--ink-2); margin-top: 6px; }
+.alt-src small { color: var(--ink-3); }
+.alt-src .tagi { display: inline-block; font-size: 10.5px; font-weight: 700; background: var(--ink); color: #fff; border-radius: 6px; padding: 1px 6px; margin-right: 3px; }
+.alt-src .hint { margin-top: 4px; color: var(--accent-ink); }
+.mnt-search { display: flex; gap: 6px; margin-top: 8px; }
+.mnt-search input { flex: 1; font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); min-width: 0; }
+.mnt-search button { border: 0; background: var(--ink); color: #fff; font-weight: 700; border-radius: 8px; padding: 6px 12px; font-size: 13px; }
+.mnt-list { display: grid; gap: 4px; margin-top: 8px; }
+.mnt-list button { display: grid; grid-template-columns: 1fr auto; text-align: left; border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+.mnt-list button span { font-weight: 800; color: var(--accent-ink); }
+.mnt-list button small { grid-column: 1 / -1; color: var(--ink-3); font-size: 11px; }
+
 /* 기능 4: 누적 노출 관리 */
 .dose-cond { font-size: 13px; color: var(--ink-2); background: var(--surface-2); border-radius: 10px; padding: 8px 10px; }
 .dose-cond small { color: var(--ink-3); }
