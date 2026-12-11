@@ -2,10 +2,11 @@
 자외선 건강지도 - 로컬 서버
 - static/ 폴더의 웹페이지를 제공
 - 공공데이터포털 API를 서버에서 대신 호출(프록시)해 인증키를 브라우저에 노출하지 않고, CORS 문제를 피함
-- 자외선 이상 탐지(평년 대비) 계산
+- 자외선 이상 탐지: 기상청 API허브 실제 관측 자료(2016~)로 같은 관측소의 과거 같은 시기(±15일)와 비교 (uv_obs.py)
 
 실행:  python server.py   →  http://localhost:8000
 인증키: config.local.json 의 "serviceKey" 또는 환경변수 DATA_GO_KR_KEY
+         기상청 API허브(자외선 관측) 키는 config.local.json 의 "kmaKey" 또는 환경변수 KMA_APIHUB_KEY
 """
 import json
 import math
@@ -13,13 +14,15 @@ import os
 import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-from anomaly import AnomalyDetector, record_history
+import uv_obs
+from anomaly import record_history
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(ROOT, "static")
@@ -29,27 +32,30 @@ PORT = int(os.environ.get("PORT", "8000"))
 HOST = os.environ.get("HOST", "0.0.0.0" if os.environ.get("RENDER") else "127.0.0.1")
 
 
-def load_key():
+def load_key(env_name="DATA_GO_KR_KEY", json_name="serviceKey"):
     # 이름 앞뒤 공백 등 입력 실수를 허용 (예: "DATA_GO_KR_KEY ")
     for name, value in os.environ.items():
-        if name.strip() == "DATA_GO_KR_KEY" and value.strip():
+        if name.strip() == env_name and value.strip():
             return value.strip().strip('"').strip("'").strip()
     path = os.path.join(ROOT, "config.local.json")
     if os.path.exists(path):
         with open(path, encoding="utf-8") as f:
-            return json.load(f).get("serviceKey", "")
-    # 팀 저장소 방식: 이 폴더 또는 상위 폴더의 .env 파일 (DATA_GO_KR_KEY=...)
+            v = json.load(f).get(json_name, "")
+            if v:
+                return v
+    # 팀 저장소 방식: 이 폴더 또는 상위 폴더의 .env 파일 (DATA_GO_KR_KEY=..., KMA_APIHUB_KEY=...)
     for env_path in (os.path.join(ROOT, ".env"), os.path.join(os.path.dirname(ROOT), ".env")):
         if os.path.exists(env_path):
             with open(env_path, encoding="utf-8-sig") as f:
                 for line in f:
                     k, _, v = line.partition("=")
-                    if k.strip() == "DATA_GO_KR_KEY" and v.strip():
+                    if k.strip() == env_name and v.strip():
                         return v.strip().strip('"').strip("'")
     return ""
 
 
 SERVICE_KEY = load_key()
+KMA_KEY = load_key("KMA_APIHUB_KEY", "kmaKey")
 
 # 17개 시도: 생활기상지수 지역코드(areaNo), 대표 지점 좌표, 기상청 격자(nx, ny), 심평원 지역명(lcName), 인구(만 명, 약 2024년 말 주민등록인구)
 # kma: 2026년 광주·전남 통합(전남광주통합특별시) 이후 기상청은 옛 코드(29·46)에 자료를 주지 않고 새 코드 1200000000으로만 제공.
@@ -85,7 +91,10 @@ DISEASES = {
     "H110": {"name": "군날개(익상편)", "sickType": "2"},
 }
 
-detector = AnomalyDetector(os.path.join(ROOT, "data", "uv_normals.json"))
+# 실제 관측 자료 (data/uv_obs_daily.csv, tools/build_obs_daily.py 로 생성)
+OBS_STATIONS = uv_obs.load_stations()
+OBS = uv_obs.ObsStore.from_csv(stations=OBS_STATIONS) if os.path.exists(uv_obs.DAILY_CSV) else uv_obs.ObsStore(stations=OBS_STATIONS)
+OBS_LOCK = threading.Lock()
 
 # ---------------------------------------------------------------- 공통 유틸
 _cache = {}
@@ -112,13 +121,24 @@ def get_json(url, params, timeout=40, tries=2):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 text = resp.read().decode("utf-8")
+            if "SERVICE_KEY_IS_NOT_REGISTERED" in text:
+                raise ApiError("NOT_REGISTERED", NOT_REGISTERED_MSG)
             return req, text, json.loads(text)
         except TimeoutError:
             raise ApiError("TIMEOUT", "기관 서버 응답 시간 초과")
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403):
+                raise ApiError("NOT_REGISTERED", NOT_REGISTERED_MSG)
+            if attempt == tries - 1:
+                raise
+            time.sleep(0.8)
         except (OSError, ValueError):
             if attempt == tries - 1:
                 raise
             time.sleep(0.8)
+
+
+NOT_REGISTERED_MSG = "이 기능의 공공데이터 API가 아직 인증키에 연결되지 않았습니다(활용신청 승인 대기). 승인 후 약 1시간 뒤부터 사용할 수 있습니다"
 
 
 def call_api(url, params, timeout=40, tries=2):
@@ -256,7 +276,7 @@ def _summary(region, uv):
     if value is None:
         target_day = (now_kst() + timedelta(days=1)).strftime("%Y-%m-%d")
         value = uv["tomorrowMax"]
-    anomaly = detector.evaluate(region["areaNo"], target_day, value)
+    anomaly = forecast_anomaly(region, target_day, value)
     return {
         "region": region,
         "uv": uv,
@@ -264,6 +284,149 @@ def _summary(region, uv):
         "absolute": {"uvi": value, "level": uv_level(value)},
         "anomaly": anomaly,
     }
+
+
+# ---------------------------------------------------------------- 평년 대비: 예보 자외선지수 vs 관측 자외선지수(과거 같은 시기)
+ANO_KEY = {"high": "very_high", "low": "very_low", "normal": "normal"}
+
+
+def forecast_anomaly(region, day, uvi):
+    """오늘(또는 내일) 예보 일최대 자외선지수를 그 지역 관측소의 과거 연도 ±15일 관측 자외선지수와 비교."""
+    if uvi is None:
+        return None
+    station, note = uv_obs.REGION_STATION.get(region["areaNo"], (None, None))
+    if not station:
+        return None
+    r = OBS.detect(station, "UVI", day, value=uvi)
+    final = r["final_result"]
+    if final == "discordant":
+        key = "high" if (r["z_score"] or 0) > 0 else "low"
+    else:
+        key = ANO_KEY.get(final)
+    out = {
+        "key": key,  # 지도 색 (판정 보류면 None)
+        "final": final,
+        "label": uv_obs.FINAL_LABELS[final],
+        "z": None if r["z_score"] is None else round(r["z_score"], 2),
+        "zResult": r["z_score_result"],
+        "iqrResult": r["iqr_result"],
+        "diff": None if r["historical_mean"] is None else round(uvi - r["historical_mean"], 1),
+        "percentile": r.get("percentile"),
+        "normal": None if r["historical_mean"] is None else {
+            "mean": round(r["historical_mean"], 2), "sd": round(r["historical_std"], 2),
+            "q1": round(r["historical_q1"], 2), "q3": round(r["historical_q3"], 2),
+            "lower": round(r["iqr_lower_bound"], 2), "upper": round(r["iqr_upper_bound"], 2),
+            "p10": round(r["p10"], 1), "p50": round(r["p50"], 1), "p90": round(r["p90"], 1),
+            "n": r["sample_count"], "years": r["historical_year_count"]},
+        "window": r["baseline_window_days"],
+        "period": r["baseline_period"],
+        "reason": r["undetermined_reason"],
+        "station": {"id": station, "name": r["station_name"], "note": note},
+        "source": "kma_apihub_obs",
+    }
+    return out
+
+
+# ---------------------------------------------------------------- 기상청 API허브: 자외선 관측 (최근 날짜 실시간 보충)
+KMA_UV_URL = "https://apihub.kma.go.kr/api/typ01/url/kma_sfctm_uv.php"
+LIVE_MAX_DAYS = 14  # 저장된 자료 이후 최근 며칠까지 서버가 직접 받아 판정할지
+
+
+def fetch_kma_snapshot(tm):
+    """한 시각(YYYYMMDDHHMI)의 전 지점 자외선 관측. 응답은 EUC-KR 텍스트."""
+    def load():
+        q = urllib.parse.urlencode({"tm": tm, "stn": 0, "authKey": KMA_KEY})
+        req = urllib.request.Request(f"{KMA_UV_URL}?{q}", headers={"User-Agent": "uv-health-map/1.0"})
+        last = None
+        for _ in range(2):
+            try:
+                with urllib.request.urlopen(req, timeout=20) as resp:
+                    text = resp.read().decode("euc-kr", errors="replace")
+                uv_obs.parse_snapshot(text)  # 형식 확인
+                return {"tm": tm, "body": text}
+            except urllib.error.HTTPError as e:
+                if e.code in (401, 403):
+                    raise ApiError("KMA_KEY", "기상청 API허브 인증키가 유효하지 않습니다")
+                last = e
+            except (OSError, ValueError) as e:
+                last = e
+            time.sleep(1.0)
+        raise ApiError("KMA_OBS", f"기상청 자외선 관측 자료를 받지 못했습니다 ({last})")
+
+    return cached(f"kmauv:{tm}", 86400 * 30, load)
+
+
+_live_fail = {}  # 날짜 → (실패 시각, 메시지): 기관 서버가 느릴 때 같은 날짜를 10분간 다시 기다리지 않음
+LIVE_RETRY_SEC = 600
+
+
+def ensure_obs_day(iso):
+    """저장된 자료에 없는 최근 날짜면 10~14시 정각 관측을 받아 보충. 아직 14시 관측 전이면 아무것도 하지 않음."""
+    if not KMA_KEY:
+        return
+    fail = _live_fail.get(iso)
+    if fail and time.time() - fail[0] < LIVE_RETRY_SEC:
+        raise ApiError("KMA_OBS", f"{fail[1]} — 잠시 후 다시 시도해 주세요")
+    last = OBS.last_date()
+    now = now_kst()
+    today = now.strftime("%Y-%m-%d")
+    if last and iso <= last:
+        return
+    if iso > today or (iso == today and now.hour < 15):
+        return
+    if last and (datetime.fromisoformat(iso) - datetime.fromisoformat(last)).days > LIVE_MAX_DAYS:
+        return
+    with OBS_LOCK:
+        if (OBS.rows.get(("108", "UVI", iso)) or {}).get("quality_flag") == "ok":
+            return
+        ymd = iso.replace("-", "")
+        def one(tm):
+            try:
+                return fetch_kma_snapshot(tm)
+            except ApiError as e:
+                return e
+
+        with ThreadPoolExecutor(max_workers=3) as ex:  # 수집 때 오류 없이 검증된 동시 3개
+            got = list(ex.map(one, [f"{ymd}{h:02d}00" for h in uv_obs.SAMPLE_HOURS]))
+        snaps = [g for g in got if not isinstance(g, ApiError)]
+        # 하루 값 규칙(5개 시각 중 유효 4개 이상)을 채울 수 있을 때만 반영. 못 받은 시각은 결측과 같게 취급.
+        if len(snaps) < uv_obs.MIN_VALID_SNAPSHOTS:
+            err = next(g for g in got if isinstance(g, ApiError))
+            msg = f"10~14시 5개 시각 중 {len(snaps)}개만 받음, " + str(err).split(": ", 1)[-1]
+            _live_fail[iso] = (time.time(), msg)
+            raise ApiError("KMA_OBS", msg)
+        _live_fail.pop(iso, None)
+        names = {k: v["name"] for k, v in OBS_STATIONS.items()}
+        OBS.add_rows(uv_obs.daily_rows(snaps, names, now.isoformat()))
+
+
+def obs_meta():
+    stations = []
+    for sid in sorted({s for (s, _v) in OBS.series}, key=int):
+        info = OBS_STATIONS.get(sid, {})
+        dates = {v: (OBS.series[(sid, v)][1][0], OBS.series[(sid, v)][1][-1]) for v in uv_obs.VARIABLES if (sid, v) in OBS.series and OBS.series[(sid, v)][1]}
+        stations.append({"id": sid, "name": OBS.station_name(sid), "lat": info.get("lat"), "lon": info.get("lon"), "dates": dates})
+    return {"stations": stations, "variables": uv_obs.VARIABLES, "rules": uv_obs.RULES,
+            "lastDate": OBS.last_date(), "liveEnabled": bool(KMA_KEY),
+            "regionStation": {k: {"station": v[0], "note": v[1]} for k, v in uv_obs.REGION_STATION.items()}}
+
+
+def obs_anomaly(station, variable, iso):
+    if variable not in uv_obs.VARIABLES:
+        raise ApiError("400", "변수는 UV-A, UV-B, UVI 중 하나입니다")
+    try:
+        datetime.strptime(iso, "%Y-%m-%d")
+    except ValueError:
+        raise ApiError("400", "날짜 형식은 YYYY-MM-DD 입니다")
+    live_note = None
+    try:
+        ensure_obs_day(iso)
+    except ApiError as e:
+        live_note = "최근 관측 보충 실패: " + str(e).split(": ", 1)[-1]
+    r = OBS.detect(station, variable, iso)
+    r.pop("baseline_dates", None)
+    r["liveNote"] = live_note
+    return r
 
 
 # ---------------------------------------------------------------- 기상청: 단기예보 (적설·강수·하늘상태)
@@ -646,9 +809,19 @@ class Handler(SimpleHTTPRequestHandler):
                 probe = {"ok": True}
             except Exception as e:  # noqa: BLE001
                 probe = {"ok": False, "error": str(e)}
-            return {"keyLength": len(k), "keyHead": k[:4], "keyTail": k[-4:], "kmaProbe": probe}
+            return {"keyLength": len(k), "keyHead": k[:4], "keyTail": k[-4:], "kmaProbe": probe,
+                    "kmaApihubKey": bool(KMA_KEY), "obsRows": len(OBS.rows), "obsLastDate": OBS.last_date()}
         if path == "/api/meta":
-            return {"regions": REGIONS, "diseases": DISEASES, "normals": detector.meta(), "now": now_kst().isoformat()}
+            return {"regions": REGIONS, "diseases": DISEASES, "normals": {"source": "kma_apihub_obs", "lastDate": OBS.last_date()},
+                    "now": now_kst().isoformat()}
+        if path == "/api/obs/meta":
+            return obs_meta()
+        if path == "/api/obs/anomaly":
+            return obs_anomaly(q.get("station", "108"), q.get("variable", "UV-B"), q.get("date", ""))
+        if path == "/api/obs/nearest":
+            usable = {s for (s, _v) in OBS.series}
+            sid, km = uv_obs.nearest_station(OBS_STATIONS, float(q["lat"]), float(q["lon"]), usable)
+            return {"station": sid, "km": km, "name": OBS.station_name(sid) if sid else None}
         if path == "/api/overview":
             with ThreadPoolExecutor(max_workers=6) as ex:
                 results = list(ex.map(lambda r: safe(region_summary, r), REGIONS))

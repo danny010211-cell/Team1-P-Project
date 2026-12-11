@@ -298,3 +298,19 @@ table.params td:first-child { white-space: nowrap; font-weight: 600; }
   .abcde { grid-template-columns: repeat(3, 1fr); }
   .tab { font-size: 12px; padding: 8px 4px; }
 }
+
+/* 관측소 실측 이상 탐지 */
+.badge.ok { background: #e3f1e6; color: #22663a; }
+.obs-form { display: flex; flex-wrap: wrap; gap: 8px 12px; margin: 8px 0 10px; font-size: 13px; }
+.obs-form label { display: flex; align-items: center; gap: 6px; }
+.obs-form select, .obs-form input { font: inherit; padding: 4px 6px; border: 1px solid #d5dae0; border-radius: 6px; background: #fff; }
+.obs-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.obs-head .val { font-size: 22px; font-weight: 800; }
+.obs-head .unit { font-size: 12px; color: #6b7480; }
+.obs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; margin: 10px 0; }
+.obs-grid div { background: #f6f7f9; border-radius: 8px; padding: 6px 8px; font-size: 12px; color: #5b6570; }
+.obs-grid b { display: block; font-size: 14px; color: #1d2430; }
+.obs-range { position: relative; height: 10px; border-radius: 5px; background: #eef1f4; margin: 14px 0 4px; }
+.obs-range .band { position: absolute; top: 0; bottom: 0; background: #cfe3d4; border-radius: 5px; }
+.obs-range .mk { position: absolute; top: -4px; width: 4px; height: 18px; border-radius: 2px; background: #1d2430; transform: translateX(-2px); }
+.obs-reasons { margin: 8px 0 0; padding-left: 18px; font-size: 12.5px; color: #3c4651; line-height: 1.6; }
