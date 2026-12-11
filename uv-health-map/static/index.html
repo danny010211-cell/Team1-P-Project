@@ -46,7 +46,7 @@
 
     <nav class="tabs" role="tablist">
       <button class="tab on" data-tab="env"><b>1</b> 환경 분석</button>
-      <button class="tab" data-tab="act"><b>2</b> 활동 안내</button>
+      <button class="tab" data-tab="act"><b>2</b> 맞춤 안내</button>
       <button class="tab" data-tab="health"><b>3</b> 건강·질환</button>
       <button class="tab" data-tab="dose"><b>4</b> 누적 노출</button>
     </nav>
@@ -64,6 +64,7 @@
       <div class="card">
         <h3>시간대별 자외선지수 예보</h3>
         <div id="hourly"></div>
+        <div class="uvtypes" id="uvTypes"></div>
       </div>
       <div class="card">
         <h3>이상 탐지 계산 과정</h3>
@@ -74,6 +75,7 @@
 
     <!-- 핵심 기능 2 -->
     <section class="tabpane" id="tab-act">
+      <div class="pane-title">활동·연령별 맞춤 예방 안내</div>
       <div class="card">
         <h3>어떤 야외활동을 하시나요?</h3>
         <div class="chips" id="actChips"></div>
@@ -87,17 +89,21 @@
           <label class="tog"><input type="checkbox" id="envSand"> 모래 <small>약 15%</small></label>
           <label class="tog"><input type="checkbox" id="envWater"> 물가·바다 <small>약 25%</small></label>
         </div>
-        <label class="alt">고도 <input type="range" id="envAlt" min="0" max="2000" step="100" value="0"> <output id="altOut">0 m</output></label>
+        <label class="alt">고도 <input type="range" id="envAlt" min="0" max="2000" step="1" value="0"> <output id="altOut">0 m</output></label>
+        <div class="alt-src" id="altSrc"></div>
+        <form class="mnt-search" id="mntForm">
+          <input id="mntQ" type="search" placeholder="산 이름으로 정상 고도 찾기 (예: 설악산)" autocomplete="off">
+          <button type="submit">검색</button>
+        </form>
+        <div id="mntList"></div>
       </div>
       <div class="card result" id="actResult"></div>
       <div class="card" id="actTips"></div>
-      <div id="actEvidence"></div>
+      <details class="more"><summary>이 활동의 연구 근거 보기</summary><div id="actEvidence"></div></details>
 
       <div class="card" id="ageCard">
-        <h3>연령대별 진료 현황과 예방수칙</h3>
+        <h3>연령대를 고르세요</h3>
         <div class="chips" id="ageChips"></div>
-        <div class="chips small sub-chips" id="ageDzChips"></div>
-        <div id="ageBody"></div>
         <div id="ageTips"></div>
       </div>
     </section>
@@ -116,6 +122,12 @@
         <h3>자외선 관련 질환 진료 현황</h3>
         <div class="chips small" id="dzChips"></div>
         <div id="dzBody"></div>
+      </div>
+
+      <div class="card" id="ageStatCard">
+        <h3>연령대별 진료 현황 <small class="h-sub" id="ageStatDz"></small></h3>
+        <div class="chips small" id="ageChips2"></div>
+        <div id="ageBody"></div>
       </div>
 
       <div class="card">
@@ -160,10 +172,7 @@
         <h3>자외선지수별 노출 기준 도달 시간</h3>
         <div id="sedTable"></div>
       </div>
-      <div class="card">
-        <h3>계산 방법</h3>
-        <div id="doseMethod"></div>
-      </div>
+      <details class="more"><summary>계산 방법과 근거 보기</summary><div class="card"><div id="doseMethod"></div></div></details>
       <p class="disclaimer">
         누적 노출량은 기상청 예보와 국제 기준을 이용한 <b>참고용 추정치</b>입니다. 실제 노출은 옷차림·자세·구름 변화에 따라 달라지며,
         '예방 참고 기준'은 피부가 붉어질 수 있는 일반적인 수준을 뜻할 뿐 개인의 화상·질환 여부를 판단하지 않습니다.

@@ -18,9 +18,10 @@ const state = {
   disease: "L55",
   diseaseArea: {},       // code -> /api/disease/area 결과
   levelView: null,
-  ageGroup: "young",     // 연령대별 진료 현황 카드
-  ageDisease: "L55",
+  ageGroup: "young",     // 연령대 (② 예방수칙, ③ 연령대별 진료 현황 공통)
   ageRate: {},           // code -> /api/disease/agerate 결과
+  elevation: null,       // 선택 지점 고도 (m)
+  alt: { kind: "none" }, // 고도 입력 출처: auto(지도 위치) | mountain(산 정상) | manual | none
   skin: "III",           // 누적 노출: 피부 유형
 };
 
@@ -148,11 +149,19 @@ async function selectPoint(lat, lon, areaNo) {
   renderHealth();
 
   $("#wxBox").innerHTML = '<span class="loading">날씨 확인 중…</span>';
+  // 고도: 지도에서 고른 지점의 고도를 자동으로 가져와 ② 탭 고도에 넣음
+  state.elevation = null;
+  state.alt = { kind: "loading" };
+  renderAltSrc();
+  const elevP = api(`/api/elevation?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`)
+    .then((r) => { if (state.point?.lat === lat && state.point?.lon === lon) { state.elevation = r.elevation; setAltitude(r.elevation, { kind: "auto" }); } })
+    .catch(() => { state.alt = { kind: "none" }; renderAltSrc(); });
   try {
     state.weather = await api(`/api/weather?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`);
   } catch (e) {
     state.weather = null;
   }
+  await elevP;
   renderPlace();
   renderSnow();
   // 눈이 쌓였을 가능성이 높으면 활동 안내의 '눈 위' 보정을 자동으로 켬
@@ -272,8 +281,60 @@ function initActivity() {
     setActivity(b.dataset.id);
   });
   ["#hStart", "#hEnd", "#envSnow", "#envSand", "#envWater"].forEach((s) => $(s).addEventListener("change", renderActivity));
-  $("#envAlt").addEventListener("input", () => { $("#altOut").textContent = $("#envAlt").value + " m"; renderActivity(); });
+  $("#envAlt").addEventListener("input", () => {
+    $("#altOut").textContent = $("#envAlt").value + " m";
+    state.alt = { kind: "manual" };
+    renderAltSrc();
+    renderActivity();
+  });
+  $("#mntForm").addEventListener("submit", (e) => { e.preventDefault(); searchMountain(); });
   setActivity("daily");
+}
+
+// ------------------------------------------------------------------ 고도: 지도 위치 자동 입력 + 산 정상 고도 검색
+function setAltitude(m, src) {
+  const v = Math.max(0, Math.min(2000, Math.round(m)));
+  $("#envAlt").value = v;
+  $("#altOut").textContent = v + " m";
+  state.alt = src;
+  renderAltSrc();
+  renderActivity();
+}
+
+function renderAltSrc() {
+  const a = state.alt;
+  const hiking = state.activity === "hiking";
+  let h = "";
+  if (a.kind === "loading") h = '<span class="loading">선택 지점 고도 확인 중…</span>';
+  else if (a.kind === "auto") h = `<span class="tagi">자동</span> 지도에서 고른 지점의 고도 ${state.elevation}m <small>(Open-Meteo 고도 API)</small>`;
+  else if (a.kind === "mountain") h = `<span class="tagi">산 정상</span> ${esc(a.name)} ${a.height}m <small>(산림청 산정보)</small>` +
+    (state.elevation != null ? ` <button class="link-btn" id="altBack">지도 위치 고도로 되돌리기</button>` : "");
+  else if (a.kind === "manual") h = `<span class="tagi">직접 입력</span>` + (state.elevation != null ? ` <button class="link-btn" id="altBack">지도 위치 고도(${state.elevation}m)로 되돌리기</button>` : "");
+  else h = '<small>고도를 자동으로 가져오지 못했습니다. 직접 조절하거나 산 이름으로 찾아 주세요.</small>';
+  if (hiking && a.kind !== "mountain") h += '<div class="hint">등산은 출발 지점보다 <b>오르는 높이</b>가 중요합니다. 아래에서 산 이름으로 정상 고도를 넣어 보세요.</div>';
+  $("#altSrc").innerHTML = h;
+  $("#altBack")?.addEventListener("click", () => setAltitude(state.elevation, { kind: "auto" }));
+}
+
+async function searchMountain() {
+  const q = $("#mntQ").value.trim();
+  const box = $("#mntList");
+  if (!q) { box.innerHTML = ""; return; }
+  box.innerHTML = '<div class="loading">산림청 산정보 검색 중…</div>';
+  try {
+    const r = await api(`/api/mountains?q=${encodeURIComponent(q)}`);
+    if (!r.items.length) { box.innerHTML = `<p class="loading">'${esc(q)}' 검색 결과가 없습니다. 산 이름만 넣어 보세요 (예: 지리산).</p>`; return; }
+    box.innerHTML = `<div class="mnt-list">${r.items.map((m, i) => `
+      <button data-i="${i}"><b>${esc(m.name.replace("_", " "))}</b><span>${m.height.toLocaleString()}m</span><small>${esc(m.addr)}</small></button>`).join("")}</div>
+      <p class="src">출처: 산림청 산정보 서비스. 고르면 정상 높이가 고도에 들어갑니다.</p>`;
+    box.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+      const m = r.items[+b.dataset.i];
+      setAltitude(m.height, { kind: "mountain", name: m.name.replace("_", " "), height: m.height });
+      box.innerHTML = "";
+    }));
+  } catch (e) {
+    box.innerHTML = `<p class="err-msg">산 정보를 불러오지 못했습니다 (${esc(e.message)}).</p>`;
+  }
 }
 
 function setActivity(id) {
@@ -285,9 +346,15 @@ function setActivity(id) {
   $("#envSnow").checked = !!a.env.snow || !!state.weather?.snow?.likelyOnGround;
   $("#envSand").checked = !!a.env.sand;
   $("#envWater").checked = !!a.env.water;
-  $("#envAlt").value = a.env.altitude || 0;
+  // 고도: 산 정상을 골랐으면 유지, 아니면 지도 위치 고도(없으면 활동 기본값)
+  if (state.alt.kind !== "mountain") {
+    const v = state.elevation ?? (a.env.altitude || 0);
+    $("#envAlt").value = Math.min(2000, Math.round(v));
+    if (state.elevation == null && state.alt.kind !== "loading") state.alt = { kind: a.env.altitude ? "manual" : "none" };
+    else if (state.elevation != null) state.alt = { kind: "auto" };
+  }
   $("#altOut").textContent = $("#envAlt").value + " m";
-  if (id === "child" && state.ageGroup !== "child") { state.ageGroup = "child"; renderAge(); }
+  renderAltSrc();
   renderActivity();
 }
 
@@ -342,30 +409,49 @@ function renderActivity() {
   renderDose();
 }
 
-// ------------------------------------------------------------------ 기능 2 추가: 연령대별 진료 현황과 예방수칙
+// ------------------------------------------------------------------ 기능 2 추가: 연령대별 예방수칙 (②) / 연령대별 진료 현황 (③)
 function initAge() {
-  $("#ageChips").innerHTML = AGE_GROUPS.map((g) => `<button data-id="${g.id}">${g.name}<small> ${g.range}</small></button>`).join("");
-  $("#ageDzChips").innerHTML = Object.entries(DISEASE_INFO).map(([c, d]) => `<button data-c="${c}">${d.short}</button>`).join("");
-  $("#ageChips").addEventListener("click", (e) => {
+  const chips = AGE_GROUPS.map((g) => `<button data-id="${g.id}">${g.name}<small> ${g.range}</small></button>`).join("");
+  $("#ageChips").innerHTML = chips;
+  $("#ageChips2").innerHTML = chips;
+  ["#ageChips", "#ageChips2"].forEach((s) => $(s).addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
-    state.ageGroup = b.dataset.id;
-    renderAge();
-  });
-  $("#ageDzChips").addEventListener("click", (e) => {
-    const b = e.target.closest("button");
-    if (!b) return;
-    state.ageDisease = b.dataset.c;
-    renderAge();
+    setAgeGroup(b.dataset.id);
+  }));
+}
+
+function setAgeGroup(id) {
+  state.ageGroup = id;
+  renderAgeTips();
+  renderAgeStats();
+}
+
+// ② 연령대별 예방수칙
+function renderAgeTips() {
+  const g = AGE_GROUPS.find((x) => x.id === state.ageGroup);
+  const a = ACTIVITIES.find((x) => x.id === state.activity);
+  document.querySelectorAll("#ageChips button, #ageChips2 button").forEach((b) => b.classList.toggle("on", b.dataset.id === g.id));
+  const extra = a.id !== "daily" ? `<li class="combo"><b>${esc(a.name)}</b>을(를) 할 때: ${esc(a.tips[0])}</li>` : "";
+  $("#ageTips").innerHTML = `<div class="sub-h">${esc(g.name)}(${g.range}) 예방수칙</div>
+    <ul class="tips">${g.tips.map((t) => `<li>${esc(t)}</li>`).join("")}${extra}</ul>
+    <p class="src">출처: ${esc(g.src)}</p>
+    ${g.evidence ? `<details class="more inner"><summary>이 연령대의 연구 근거 보기</summary>${g.evidence.map((e) => `
+      <article class="evi"><div class="tag">연구 근거 · ${esc(g.name)}</div>
+        <p>${esc(e.claim)}</p><a href="${e.url}" target="_blank" rel="noopener">${esc(e.cite)} ↗</a></article>`).join("")}</details>` : ""}
+    <button class="link-btn" id="ageToStats">이 연령대의 질환 진료 현황 보기 →</button>`;
+  $("#ageToStats").addEventListener("click", () => {
+    document.querySelector('.tab[data-tab="health"]').click();
+    $("#ageStatCard").scrollIntoView({ behavior: "smooth", block: "start" });
   });
 }
 
-async function renderAge() {
+// ③ 연령대별 진료 현황 (질환은 ③ 탭 위쪽 '자외선 관련 질환 진료 현황'에서 고른 것과 같음)
+async function renderAgeStats() {
   const g = AGE_GROUPS.find((x) => x.id === state.ageGroup);
-  const code = state.ageDisease;
-  document.querySelectorAll("#ageChips button").forEach((b) => b.classList.toggle("on", b.dataset.id === g.id));
-  document.querySelectorAll("#ageDzChips button").forEach((b) => b.classList.toggle("on", b.dataset.c === code));
-  renderAgeTips();
+  const code = state.disease;
+  const info = DISEASE_INFO[code];
+  $("#ageStatDz").textContent = `· ${info.short}`;
   const box = $("#ageBody");
   box.innerHTML = '<div class="loading">심평원 진료인원 · 행정안전부 주민등록인구 불러오는 중…</div>';
   try {
@@ -374,7 +460,7 @@ async function renderAge() {
       state.ageRate[code] = await api(url).catch(() => api(url)); // 기관 서버 일시 지연 시 한 번 더
     }
     const d = state.ageRate[code];
-    if (state.ageDisease !== code || state.ageGroup !== g.id) return;
+    if (state.disease !== code || state.ageGroup !== g.id) return;
     const sel = d.groups.filter((x) => g.lows.includes(x.lo));
     const pts = sel.reduce((s, x) => s + x.patients, 0);
     const pop = sel.reduce((s, x) => s + x.population, 0);
@@ -382,7 +468,6 @@ async function renderAge() {
     const ratio = rate != null && d.overall ? rate / d.overall : null;
     const max = Math.max(...d.groups.map((x) => x.per100k || 0));
     const top = d.groups.reduce((a, b) => ((b.per100k || 0) > (a.per100k || 0) ? b : a));
-    const info = DISEASE_INFO[code];
     const ym = `${d.popYm.slice(0, 4)}.${d.popYm.slice(4)}`;
     box.innerHTML = `
       <div class="dz-sum">
@@ -392,26 +477,17 @@ async function renderAge() {
       </div>
       <div class="agebars">${d.groups.map((x) => `
         <div class="agebar${g.lows.includes(x.lo) ? " hi" : ""}"><span>${x.label}</span>
-          <span class="track" title="진료 ${x.patients.toLocaleString()}명 · 인구 ${x.population.toLocaleString()}명"><i class="r" style="width:${max ? ((x.per100k || 0) / max) * 100 : 0}%"></i></span>
+          <span class="track" title="진료 ${x.patients.toLocaleString()}명 (남 ${x.m.toLocaleString()} · 여 ${x.f.toLocaleString()}) · 인구 ${x.population.toLocaleString()}명"><i class="r" style="width:${max ? ((x.per100k || 0) / max) * 100 : 0}%"></i></span>
           <span class="cnt">${x.per100k ?? "-"}</span></div>`).join("")}</div>
       <p class="dz-note"><b>${esc(info.short)}</b>은(는) 인구 대비 <b>${top.label}</b>에서 진료가 가장 많았습니다.
-        값 = 연령대 진료인원 ÷ 연령대 인구 × 10만 (전국, 남녀 합계).<br>
+        값 = 연령대 진료인원 ÷ 연령대 인구 × 10만 (전국, 남녀 합계). 막대에 마우스를 올리면 남녀 인원이 보입니다.<br>
         출처: 건강보험심사평가원 질병정보서비스 ${d.year}년 진료인원 ÷ 행정안전부 주민등록인구 ${ym}.
         진료인원은 병원 이용을 반영하므로 실제 발생 규모나 개인의 위험을 뜻하지 않습니다.</p>`;
   } catch (e) {
     box.innerHTML = `<p class="err-msg">연령대별 통계를 불러오지 못했습니다 (${esc(e.message)}). 기관 서버가 혼잡할 수 있습니다.
       <button class="link-btn" id="ageRetry">다시 시도</button></p>`;
-    $("#ageRetry").addEventListener("click", renderAge);
+    $("#ageRetry").addEventListener("click", renderAgeStats);
   }
-}
-
-function renderAgeTips() {
-  const g = AGE_GROUPS.find((x) => x.id === state.ageGroup);
-  const a = ACTIVITIES.find((x) => x.id === state.activity);
-  const extra = a.id !== "daily" && a.id !== "child" ? `<li class="combo"><b>${esc(a.name)}</b>을(를) 할 때: ${esc(a.tips[0])}</li>` : "";
-  $("#ageTips").innerHTML = `<div class="sub-h">${esc(g.name)}(${g.range}) 예방수칙</div>
-    <ul class="tips">${g.tips.map((t) => `<li>${esc(t)}</li>`).join("")}${extra}</ul>
-    <p class="src">출처: ${esc(g.src)}</p>`;
 }
 
 // ------------------------------------------------------------------ 핵심 기능 4: 누적 노출 관리 (SED)
@@ -575,7 +651,8 @@ function renderSedTable(r) {
       return `<tr class="${u === peak ? "cur" : ""}"><td><i style="background:${levelOf(u).color}"></i>${u}${u === 11 ? "+" : ""}</td>
         <td>${fmtMin(one)}</td><td>${fmtMin(one * r.skin.med)}</td><td>${fmtMin((one * r.skin.med) / k)}</td></tr>`;
     }).join("")}</tbody></table>
-    <p class="src">1 SED 도달 시간(분) = 100 J/m² ÷ (지수 × 0.025 W/m²) ÷ 60 ≈ 66.7 ÷ 지수. 굵은 줄은 오늘 이 지역 한낮 최고 지수입니다.</p>`;
+    <p class="src">1 SED 도달 시간(분) = 100 J/m² ÷ (지수 × 0.025 W/m²) ÷ 60 ≈ 66.7 ÷ 지수. 굵은 줄은 오늘 이 지역 한낮 최고 지수입니다.<br>
+    SED(표준 홍반량)는 피부를 붉게 만드는 힘으로 가중한 자외선 양이라 주로 UV-B를 반영합니다. 광노화를 일으키는 UV-A 누적은 따로 계산하지 않습니다.</p>`;
 }
 
 function renderDoseMethod(r) {
@@ -616,6 +693,7 @@ function initHealth() {
     if (!b) return;
     state.disease = b.dataset.c;
     renderDisease();
+    renderAgeStats();
   });
   $("#abcde").innerHTML = SKIN_SIGNS.map((s) => `<div><b>${s.k}</b><strong>${s.t}</strong>${s.d}</div>`).join("");
   $("#otherSigns").innerHTML = SKIN_OTHER.map((s) => `<li>${esc(s)}</li>`).join("");
@@ -658,18 +736,11 @@ async function renderDisease() {
   const box = $("#dzBody");
   box.innerHTML = '<div class="loading">건강보험심사평가원 자료 불러오는 중…</div>';
   try {
-    const [area, age] = await Promise.all([loadDiseaseArea(code), api(`/api/disease/age?code=${code}`)]);
+    const area = await loadDiseaseArea(code);
     if (state.disease !== code) return;
     const r = state.selected.region;
     const row = area.regions.find((x) => x.areaNo === r.areaNo) || {};
     const ratio = row.per100k && area.national.per100k ? row.per100k / area.national.per100k : null;
-    const ages = {};
-    age.rows.forEach((x) => {
-      const k = x.age.replace("세", "").replace("_", "–");
-      ages[k] = ages[k] || { m: 0, f: 0 };
-      ages[k][x.sex === "남" ? "m" : "f"] += x.patients;
-    });
-    const maxAge = Math.max(...Object.values(ages).map((x) => x.m + x.f));
     box.innerHTML = `
       <p style="margin:10px 0 0;font-size:12.5px;color:var(--ink-2)"><b>${esc(area.name)}</b> (${code}) · ${esc(info.type)} — ${esc(info.why)}</p>
       <div class="dz-sum">
@@ -677,12 +748,6 @@ async function renderDisease() {
         <div><div class="k">전국 인구 10만 명당</div><div class="n">${area.national.per100k}<small>명</small></div></div>
         <div><div class="k">전국 대비</div><div class="n">${ratio ? ratio.toFixed(2) : "-"}<small>배</small></div></div>
       </div>
-      <div style="font-size:12px;font-weight:700;color:var(--ink-2)">연령·성별 진료인원 (전국, ${age.year}년)</div>
-      <div class="agebars">${Object.entries(ages).map(([k, v]) => `
-        <div class="agebar"><span>${k}세</span>
-          <span class="track" title="남 ${v.m} · 여 ${v.f}"><i class="m" style="width:${(v.m / maxAge) * 100}%"></i><i class="f" style="width:${(v.f / maxAge) * 100}%"></i></span>
-          <span class="cnt">${(v.m + v.f).toLocaleString()}</span></div>`).join("")}</div>
-      <div class="dz-legend"><span><i style="background:#5b84b8"></i>남</span><span><i style="background:#e0896a"></i>여</span></div>
       <p class="dz-note">출처: 건강보험심사평가원 질병정보서비스 (${area.year}년 진료인원). 진료인원은 지역의 질환 부담을 보여주는 맥락 정보이며,
         자외선만의 영향이나 개인의 발병 위험을 뜻하지 않습니다. 인구 10만 명당 값의 분모: ${esc(area.popSource)}.
         <button class="link-btn" id="dzToMap">지도에서 시·도별 비교 보기 →</button></p>`;
@@ -736,7 +801,10 @@ document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () 
   initDose();
   initActivity();
   initHealth();
-  renderAge();
+  setAgeGroup(state.ageGroup);
+  $("#uvTypes").innerHTML = `<details class="more inner" open><summary>자외선 A·B란?</summary><dl>${UV_TYPES.map((t) =>
+    `<dt>${t.k} <small>${t.nm}</small></dt><dd>${esc(t.d)}</dd>`).join("")}</dl>
+    <p class="src">출처: ${esc(WHO_GUIDE_NAME)} · 질병관리청 국가건강정보포털</p></details>`;
   try {
     const ov = await api("/api/overview");
     state.overview = ov.regions;

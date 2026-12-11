@@ -529,6 +529,58 @@ def fetch_hospitals(lat, lon, radius):
     return cached(f"hosp:{lat:.3f},{lon:.3f},{radius}", 3600, load)
 
 
+# ---------------------------------------------------------------- 고도: Open-Meteo Elevation (무료, 인증키 없음, Copernicus DEM 90m)
+ELEV_URL = "https://api.open-meteo.com/v1/elevation"
+
+
+def fetch_elevation(lat, lon):
+    def load():
+        q = urllib.parse.urlencode({"latitude": f"{lat:.4f}", "longitude": f"{lon:.4f}"})
+        req = urllib.request.Request(f"{ELEV_URL}?{q}", headers={"User-Agent": "uv-health-map/1.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except (OSError, ValueError) as e:
+            raise ApiError("ELEV", f"고도 조회 실패: {e}")
+        vals = data.get("elevation") or []
+        if not vals or vals[0] is None:
+            raise ApiError("ELEV", "고도 자료 없음")
+        return {"elevation": max(0, round(float(vals[0]))), "source": "Open-Meteo Elevation API (Copernicus DEM 90m)"}
+
+    return cached(f"elev:{lat:.4f},{lon:.4f}", 86400 * 7, load)
+
+
+# ---------------------------------------------------------------- 산림청: 산정보 서비스 (산 이름 → 높이)
+MNT_URL = "https://apis.data.go.kr/1400000/service/cultureInfoService2/mntInfoOpenAPI2"
+
+
+def search_mountains(word):
+    word = word.strip()[:20]
+    if not word:
+        return {"items": []}
+
+    def load():
+        body = call_api(MNT_URL, {"searchWrd": word, "pageNo": 1, "numOfRows": 20, "_type": "json"})
+        out, seen = [], set()
+        for it in items_of(body):
+            try:
+                high = round(float(it.get("mntihigh")))
+            except (TypeError, ValueError):
+                continue
+            name = str(it.get("mntiname", "")).strip()
+            addr = str(it.get("mntiadd", "")).strip()
+            key = (name, high, addr[:6])
+            if not name or high <= 0 or key in seen:
+                continue
+            seen.add(key)
+            out.append({"name": name, "height": high, "addr": addr})
+        # 검색어와 이름이 정확히 같은 산을 먼저
+        out.sort(key=lambda m: (m["name"] != word, -m["height"]))
+        return {"items": out[:10]}
+
+    return cached(f"mnt:{word}", 86400, load)
+
+
 # ---------------------------------------------------------------- HTTP 핸들러
 def nearest_region(lat, lon):
     return min(REGIONS, key=lambda r: (r["lat"] - lat) ** 2 + ((r["lon"] - lon) * math.cos(math.radians(lat))) ** 2)
@@ -592,6 +644,10 @@ class Handler(SimpleHTTPRequestHandler):
             return disease_by_area(q.get("code", "L55"))
         if path == "/api/disease/age":
             return disease_by_age(q.get("code", "L55"))
+        if path == "/api/elevation":
+            return fetch_elevation(float(q["lat"]), float(q["lon"]))
+        if path == "/api/mountains":
+            return search_mountains(q.get("q", ""))
         if path == "/api/disease/agerate":
             return disease_age_rate(q.get("code", "L55"))
         if path == "/api/population":
