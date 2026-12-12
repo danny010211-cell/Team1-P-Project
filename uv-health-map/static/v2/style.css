@@ -230,3 +230,7 @@ svg text { font-family: var(--sans); fill: var(--muted); font-size: 13px; }
 #chronic h3.sub { font-size: 17px; margin: 0 0 6px; }
 .muted { color: var(--muted); font-size: 13px; }
 #farmSel { font: inherit; font-size: 14px; padding: 2px 6px; border-radius: 8px; border: 1px solid var(--line); }
+
+/* 처음 지도로 버튼 (확대·축소 버튼 아래) */
+.home-ctl a { width: auto !important; padding: 0 9px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.home-ctl a span { font-size: 15px; margin-right: 2px; }
