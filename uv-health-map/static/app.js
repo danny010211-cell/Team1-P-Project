@@ -50,6 +50,25 @@ fitKoreaMinZoom(true);
 map.on("resize", () => fitKoreaMinZoom(false));
 // 글꼴·패널이 다 그려진 뒤 지도 크기가 바뀌므로 한 번 더 남한 전체(제주 포함)에 맞춤
 window.addEventListener("load", () => { map.invalidateSize(); fitKoreaMinZoom(true); });
+
+// 확대·이동한 뒤 버튼 하나로 처음 지도(전국)로 돌아가기
+function addHomeButton(map, goHome) {
+  const Home = L.Control.extend({
+    options: { position: "topleft" },
+    onAdd() {
+      const box = L.DomUtil.create("div", "leaflet-bar home-ctl");
+      const a = L.DomUtil.create("a", "", box);
+      a.href = "#"; a.role = "button"; a.title = "처음 지도로 (전국 보기)";
+      a.setAttribute("aria-label", "처음 지도로 돌아가기");
+      a.innerHTML = '<span aria-hidden="true">⟲</span> 전국';
+      L.DomEvent.disableClickPropagation(box);
+      L.DomEvent.on(a, "click", (e) => { L.DomEvent.preventDefault(e); goHome(); });
+      return box;
+    },
+  });
+  new Home().addTo(map);
+}
+addHomeButton(map, () => { map.closePopup(); map.flyToBounds(KOREA_BOUNDS, { padding: [6, 6], duration: 0.6 }); });
 const osmLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', className: "base-tiles",
 }).addTo(map);
