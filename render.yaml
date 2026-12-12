@@ -17,3 +17,5 @@ services:
         sync: false   # 기상청 API허브 인증키 (자외선 관측 최근 날짜 보충용, 없어도 저장 자료로 동작)
       - key: DIGITAL_TWIN_KEY
         sync: false   # 디지털트윈국토(브이월드) 인증키 (배경지도·주소, 없으면 기본 지도만)
+      - key: SAFEMAP_KEY
+        sync: false   # 행정안전부 생활안전지도 인증키 (자료 상태 점검용, 없어도 동작)
