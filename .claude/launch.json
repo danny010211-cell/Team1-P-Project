@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "uv-health-upgrade",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["uv-health-map/server.py"],
+      "port": 8020,
+      "env": { "PORT": "8020" }
+    }
+  ]
+}
