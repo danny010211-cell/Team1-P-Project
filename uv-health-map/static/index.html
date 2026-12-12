@@ -6,7 +6,7 @@
 <title>자외선 건강지도</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261212a">
+<link rel="stylesheet" href="style.css?v=20261212b">
 </head>
 <body>
 <header class="topbar">
@@ -66,6 +66,10 @@
         <div id="hourly"></div>
         <div class="uvtypes" id="uvTypes"></div>
       </div>
+      <div class="dual">
+        <div class="card" id="sunCard"><h3>오늘 해의 시각</h3><div class="loading">불러오는 중…</div></div>
+        <div class="card" id="midCard"><h3>5~10일 뒤 날씨 전망</h3><div class="loading">불러오는 중…</div></div>
+      </div>
       <div class="card">
         <h3>이상 탐지 계산 과정</h3>
         <div id="anoDetail"></div>
@@ -110,9 +114,11 @@
           <button type="submit">검색</button>
         </form>
         <div id="mntList"></div>
+        <div id="mntWx"></div>
       </div>
       <div class="card result" id="actResult"></div>
       <div class="card" id="actTips"></div>
+      <div class="card" id="fireCard" hidden></div>
       <details class="more"><summary>이 활동의 연구 근거 보기</summary><div id="actEvidence"></div></details>
 
       <div class="card" id="ageCard">
@@ -197,6 +203,6 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="content.js?v=20261211c"></script>
-<script src="app.js?v=20261212a"></script>
+<script src="app.js?v=20261212b"></script>
 </body>
 </html>

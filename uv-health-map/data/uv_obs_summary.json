@@ -1,0 +1,683 @@
+{
+ "generated": "2026-12-12",
+ "period": [
+  "2016-01-01",
+  "2026-12-09"
+ ],
+ "rows": 156816,
+ "snapshots": 19980,
+ "okRows": 152236,
+ "stations": [
+  {
+   "id": "13",
+   "name": "고산센터"
+  },
+  {
+   "id": "104",
+   "name": "북강릉"
+  },
+  {
+   "id": "105",
+   "name": "강릉"
+  },
+  {
+   "id": "108",
+   "name": "서울"
+  },
+  {
+   "id": "112",
+   "name": "인천"
+  },
+  {
+   "id": "115",
+   "name": "울릉도독도(감)"
+  },
+  {
+   "id": "131",
+   "name": "청주"
+  },
+  {
+   "id": "132",
+   "name": "안면도(감)"
+  },
+  {
+   "id": "133",
+   "name": "대전"
+  },
+  {
+   "id": "138",
+   "name": "포항"
+  },
+  {
+   "id": "143",
+   "name": "대구"
+  },
+  {
+   "id": "146",
+   "name": "전주"
+  },
+  {
+   "id": "152",
+   "name": "울산"
+  },
+  {
+   "id": "156",
+   "name": "광주"
+  },
+  {
+   "id": "159",
+   "name": "부산"
+  },
+  {
+   "id": "165",
+   "name": "목포"
+  },
+  {
+   "id": "185",
+   "name": "고산"
+  }
+ ],
+ "byVariable": {
+  "UV-A": {
+   "undetermined": 14912,
+   "normal": 35099,
+   "discordant": 1283,
+   "low": 958,
+   "high": 20
+  },
+  "UV-B": {
+   "undetermined": 10810,
+   "normal": 38798,
+   "discordant": 1612,
+   "low": 484,
+   "high": 568
+  },
+  "UVI": {
+   "undetermined": 10810,
+   "normal": 38310,
+   "discordant": 1603,
+   "low": 942,
+   "high": 607
+  }
+ },
+ "byStation": {
+  "13": {
+   "UV-A": {
+    "undetermined": 1283,
+    "normal": 2540,
+    "discordant": 69,
+    "low": 21
+   },
+   "UV-B": {
+    "undetermined": 706,
+    "normal": 3114,
+    "discordant": 88,
+    "low": 5
+   },
+   "UVI": {
+    "undetermined": 706,
+    "normal": 3060,
+    "discordant": 106,
+    "low": 39,
+    "high": 2
+   }
+  },
+  "104": {
+   "UV-A": {
+    "undetermined": 90
+   },
+   "UV-B": {
+    "undetermined": 90
+   },
+   "UVI": {
+    "undetermined": 90
+   }
+  },
+  "105": {
+   "UV-A": {
+    "undetermined": 1314,
+    "normal": 2391,
+    "discordant": 80,
+    "low": 75,
+    "high": 16
+   },
+   "UV-B": {
+    "undetermined": 714,
+    "normal": 2956,
+    "low": 58,
+    "discordant": 124,
+    "high": 24
+   },
+   "UVI": {
+    "undetermined": 714,
+    "normal": 2910,
+    "low": 73,
+    "discordant": 145,
+    "high": 34
+   }
+  },
+  "108": {
+   "UV-A": {
+    "undetermined": 1333,
+    "normal": 2374,
+    "discordant": 195,
+    "low": 35
+   },
+   "UV-B": {
+    "undetermined": 742,
+    "normal": 2747,
+    "discordant": 184,
+    "low": 3,
+    "high": 261
+   },
+   "UVI": {
+    "undetermined": 742,
+    "normal": 2746,
+    "discordant": 176,
+    "low": 12,
+    "high": 261
+   }
+  },
+  "112": {
+   "UV-A": {
+    "undetermined": 713,
+    "normal": 2239,
+    "discordant": 79,
+    "low": 66
+   },
+   "UV-B": {
+    "undetermined": 713,
+    "normal": 2201,
+    "discordant": 141,
+    "low": 22,
+    "high": 20
+   },
+   "UVI": {
+    "undetermined": 713,
+    "normal": 2177,
+    "low": 58,
+    "discordant": 117,
+    "high": 32
+   }
+  },
+  "115": {
+   "UV-A": {
+    "undetermined": 1282,
+    "normal": 2620,
+    "discordant": 63,
+    "low": 15
+   },
+   "UV-B": {
+    "undetermined": 713,
+    "normal": 3137,
+    "discordant": 97,
+    "low": 18,
+    "high": 15
+   },
+   "UVI": {
+    "undetermined": 713,
+    "normal": 3072,
+    "discordant": 130,
+    "low": 54,
+    "high": 11
+   }
+  },
+  "131": {
+   "UV-A": {
+    "undetermined": 711,
+    "normal": 2192,
+    "discordant": 105,
+    "low": 71
+   },
+   "UV-B": {
+    "undetermined": 711,
+    "normal": 2236,
+    "discordant": 97,
+    "low": 33,
+    "high": 2
+   },
+   "UVI": {
+    "undetermined": 711,
+    "normal": 2211,
+    "high": 5,
+    "discordant": 68,
+    "low": 84
+   }
+  },
+  "132": {
+   "UV-A": {
+    "undetermined": 1293,
+    "normal": 2543,
+    "low": 47,
+    "discordant": 101
+   },
+   "UV-B": {
+    "undetermined": 714,
+    "normal": 3046,
+    "discordant": 168,
+    "high": 11,
+    "low": 45
+   },
+   "UVI": {
+    "undetermined": 714,
+    "normal": 3012,
+    "discordant": 140,
+    "high": 20,
+    "low": 98
+   }
+  },
+  "133": {
+   "UV-A": {
+    "undetermined": 710,
+    "normal": 2212,
+    "low": 74,
+    "discordant": 93
+   },
+   "UV-B": {
+    "undetermined": 710,
+    "normal": 2243,
+    "discordant": 100,
+    "low": 32,
+    "high": 4
+   },
+   "UVI": {
+    "undetermined": 710,
+    "normal": 2227,
+    "discordant": 90,
+    "low": 60,
+    "high": 2
+   }
+  },
+  "138": {
+   "UV-A": {
+    "undetermined": 1313,
+    "normal": 2537,
+    "discordant": 59,
+    "low": 80
+   },
+   "UV-B": {
+    "undetermined": 709,
+    "normal": 3058,
+    "low": 40,
+    "discordant": 153,
+    "high": 29
+   },
+   "UVI": {
+    "undetermined": 709,
+    "normal": 3033,
+    "low": 65,
+    "discordant": 162,
+    "high": 20
+   }
+  },
+  "143": {
+   "UV-A": {
+    "undetermined": 723,
+    "normal": 2201,
+    "discordant": 58,
+    "low": 107
+   },
+   "UV-B": {
+    "undetermined": 723,
+    "normal": 2217,
+    "discordant": 77,
+    "low": 72
+   },
+   "UVI": {
+    "undetermined": 723,
+    "normal": 2178,
+    "high": 1,
+    "discordant": 93,
+    "low": 94
+   }
+  },
+  "146": {
+   "UV-A": {
+    "undetermined": 708,
+    "normal": 2278,
+    "discordant": 56,
+    "low": 54
+   },
+   "UV-B": {
+    "undetermined": 719,
+    "normal": 2243,
+    "discordant": 35,
+    "low": 20,
+    "high": 79
+   },
+   "UVI": {
+    "undetermined": 719,
+    "normal": 2211,
+    "discordant": 68,
+    "low": 25,
+    "high": 73
+   }
+  },
+  "152": {
+   "UV-A": {
+    "undetermined": 722,
+    "normal": 2192,
+    "discordant": 101,
+    "low": 73
+   },
+   "UV-B": {
+    "undetermined": 722,
+    "normal": 2261,
+    "discordant": 69,
+    "low": 28,
+    "high": 8
+   },
+   "UVI": {
+    "undetermined": 722,
+    "normal": 2236,
+    "discordant": 67,
+    "low": 56,
+    "high": 7
+   }
+  },
+  "156": {
+   "UV-A": {
+    "undetermined": 698,
+    "discordant": 69,
+    "normal": 2143,
+    "low": 82
+   },
+   "UV-B": {
+    "undetermined": 698,
+    "normal": 2160,
+    "discordant": 104,
+    "low": 20,
+    "high": 10
+   },
+   "UVI": {
+    "undetermined": 698,
+    "low": 66,
+    "normal": 2128,
+    "discordant": 85,
+    "high": 15
+   }
+  },
+  "159": {
+   "UV-A": {
+    "undetermined": 708,
+    "normal": 2231,
+    "discordant": 63,
+    "low": 95
+   },
+   "UV-B": {
+    "undetermined": 708,
+    "normal": 2269,
+    "discordant": 58,
+    "low": 61,
+    "high": 1
+   },
+   "UVI": {
+    "undetermined": 708,
+    "normal": 2251,
+    "high": 2,
+    "low": 88,
+    "discordant": 48
+   }
+  },
+  "165": {
+   "UV-A": {
+    "undetermined": 1309,
+    "normal": 2406,
+    "discordant": 92,
+    "low": 63,
+    "high": 4
+   },
+   "UV-B": {
+    "undetermined": 716,
+    "normal": 2910,
+    "discordant": 117,
+    "low": 27,
+    "high": 104
+   },
+   "UVI": {
+    "undetermined": 716,
+    "normal": 2858,
+    "low": 70,
+    "discordant": 108,
+    "high": 122
+   }
+  },
+  "185": {
+   "UV-A": {
+    "undetermined": 2
+   },
+   "UV-B": {
+    "undetermined": 2
+   },
+   "UVI": {
+    "undetermined": 2
+   }
+  }
+ },
+ "undeterminedReasons": {
+  "missing": 4580,
+  "baseline": 31952
+ },
+ "determinablePeriod": {
+  "UV-A": [
+   "2019-06-30",
+   "2026-12-09"
+  ],
+  "UV-B": [
+   "2017-12-08",
+   "2026-12-09"
+  ],
+  "UVI": [
+   "2017-12-08",
+   "2026-12-09"
+  ]
+ },
+ "fallbackUsed": {
+  "UV-A": 225,
+  "UV-B": 225,
+  "UVI": 225
+ },
+ "coverage": {
+  "13": {
+   "2016": 365,
+   "2017": 355,
+   "2018": 364,
+   "2019": 356,
+   "2020": 359,
+   "2021": 358,
+   "2022": 344,
+   "2023": 358,
+   "2024": 356,
+   "2025": 365,
+   "2026": 323
+  },
+  "104": {
+   "2026": 90
+  },
+  "105": {
+   "2016": 363,
+   "2017": 365,
+   "2018": 365,
+   "2019": 361,
+   "2020": 366,
+   "2021": 364,
+   "2022": 362,
+   "2023": 336,
+   "2024": 366,
+   "2025": 365,
+   "2026": 253
+  },
+  "108": {
+   "2016": 366,
+   "2017": 361,
+   "2018": 364,
+   "2019": 363,
+   "2020": 364,
+   "2021": 362,
+   "2022": 365,
+   "2023": 352,
+   "2024": 346,
+   "2025": 335,
+   "2026": 320
+  },
+  "112": {
+   "2018": 197,
+   "2019": 365,
+   "2020": 365,
+   "2021": 365,
+   "2022": 360,
+   "2023": 364,
+   "2024": 366,
+   "2025": 365,
+   "2026": 343
+  },
+  "115": {
+   "2016": 366,
+   "2017": 365,
+   "2018": 365,
+   "2019": 365,
+   "2020": 359,
+   "2021": 363,
+   "2022": 359,
+   "2023": 362,
+   "2024": 366,
+   "2025": 365,
+   "2026": 339
+  },
+  "131": {
+   "2018": 196,
+   "2019": 361,
+   "2020": 365,
+   "2021": 364,
+   "2022": 347,
+   "2023": 365,
+   "2024": 364,
+   "2025": 365,
+   "2026": 343
+  },
+  "132": {
+   "2016": 366,
+   "2017": 365,
+   "2018": 365,
+   "2019": 362,
+   "2020": 357,
+   "2021": 365,
+   "2022": 361,
+   "2023": 362,
+   "2024": 366,
+   "2025": 365,
+   "2026": 343
+  },
+  "133": {
+   "2018": 197,
+   "2019": 365,
+   "2020": 359,
+   "2021": 365,
+   "2022": 363,
+   "2023": 365,
+   "2024": 366,
+   "2025": 364,
+   "2026": 342
+  },
+  "138": {
+   "2016": 366,
+   "2017": 364,
+   "2018": 365,
+   "2019": 365,
+   "2020": 366,
+   "2021": 363,
+   "2022": 363,
+   "2023": 365,
+   "2024": 366,
+   "2025": 360,
+   "2026": 343
+  },
+  "143": {
+   "2018": 197,
+   "2019": 365,
+   "2020": 365,
+   "2021": 361,
+   "2022": 352,
+   "2023": 365,
+   "2024": 365,
+   "2025": 360,
+   "2026": 343
+  },
+  "146": {
+   "2018": 197,
+   "2019": 364,
+   "2020": 355,
+   "2021": 365,
+   "2022": 364,
+   "2023": 364,
+   "2024": 366,
+   "2025": 365,
+   "2026": 343
+  },
+  "152": {
+   "2018": 195,
+   "2019": 365,
+   "2020": 366,
+   "2021": 356,
+   "2022": 360,
+   "2023": 355,
+   "2024": 366,
+   "2025": 365,
+   "2026": 343
+  },
+  "156": {
+   "2018": 162,
+   "2019": 365,
+   "2020": 365,
+   "2021": 365,
+   "2022": 363,
+   "2023": 352,
+   "2024": 309,
+   "2025": 365,
+   "2026": 343
+  },
+  "159": {
+   "2018": 197,
+   "2019": 365,
+   "2020": 366,
+   "2021": 365,
+   "2022": 364,
+   "2023": 365,
+   "2024": 366,
+   "2025": 365,
+   "2026": 343
+  },
+  "165": {
+   "2016": 366,
+   "2017": 365,
+   "2018": 364,
+   "2019": 355,
+   "2020": 366,
+   "2021": 365,
+   "2022": 365,
+   "2023": 264,
+   "2024": 363,
+   "2025": 365,
+   "2026": 327
+  },
+  "185": {
+   "2022": 1
+  }
+ },
+ "rules": {
+  "window_days": 15,
+  "fallback_window_days": 30,
+  "min_samples": 30,
+  "min_years": 2,
+  "min_samples_per_year": 7,
+  "max_years_back": 30,
+  "z_threshold": 2.0,
+  "iqr_k": 1.5
+ },
+ "parity": {
+  "compared": 104544,
+  "mismatches": 0,
+  "maxDiff": 5e-07,
+  "note": "UV_Health_Guide 브랜치 JavaScript 결과(UV-A·UV-B)와 파이썬 구현 대조"
+ }
+}

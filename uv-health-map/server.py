@@ -56,6 +56,8 @@ def load_key(env_name="DATA_GO_KR_KEY", json_name="serviceKey"):
 
 SERVICE_KEY = load_key()
 KMA_KEY = load_key("KMA_APIHUB_KEY", "kmaKey")
+# 디지털트윈국토(브이월드) 인증키: 배경지도·주소 찾기. 이름에 한글을 쓴 .env 도 허용
+VWORLD_KEY = load_key("DIGITAL_TWIN_KEY", "vworldKey") or load_key("디지털트윈국토_키", "vworldKey")
 
 # 17개 시도: 생활기상지수 지역코드(areaNo), 대표 지점 좌표, 기상청 격자(nx, ny), 심평원 지역명(lcName), 인구(만 명, 약 2024년 말 주민등록인구)
 # kma: 2026년 광주·전남 통합(전남광주통합특별시) 이후 기상청은 옛 코드(29·46)에 자료를 주지 않고 새 코드 1200000000으로만 제공.
@@ -411,7 +413,18 @@ def obs_meta():
             "regionStation": {k: {"station": v[0], "note": v[1]} for k, v in uv_obs.REGION_STATION.items()}}
 
 
-def obs_anomaly(station, variable, iso):
+_SUMMARY_PATH = os.path.join(ROOT, "data", "uv_obs_summary.json")
+
+
+def obs_summary():
+    """tools/build_obs_summary.py 가 만든 전체 판정 요약"""
+    if not os.path.exists(_SUMMARY_PATH):
+        raise ApiError("NO_DATA", "요약 파일이 없습니다. python tools/build_obs_summary.py 를 실행하세요")
+    with open(_SUMMARY_PATH, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def obs_anomaly(station, variable, iso, with_samples=False):
     if variable not in uv_obs.VARIABLES:
         raise ApiError("400", "변수는 UV-A, UV-B, UVI 중 하나입니다")
     try:
@@ -426,6 +439,9 @@ def obs_anomaly(station, variable, iso):
     r = OBS.detect(station, variable, iso)
     r.pop("baseline_dates", None)
     r["liveNote"] = live_note
+    if with_samples:  # 화면의 분포 그래프용: 비교에 쓴 과거 표본값
+        b = OBS.baseline(station, variable, iso)
+        r["samples"] = [round(v, 4) for v in b["values"]]
     return r
 
 
@@ -758,6 +774,333 @@ def search_mountains(word):
     return cached(f"mnt:{word}", 86400, load)
 
 
+
+# ================================================================ 추가 연동 API (업그레이드)
+def get_text(url, params, timeout=25, key_name="serviceKey"):
+    """공공데이터포털 XML 전용 API 등 원문 텍스트 호출"""
+    q = urllib.parse.urlencode({key_name: SERVICE_KEY, **params})
+    req = urllib.request.Request(f"{url}?{q}", headers={"User-Agent": "uv-health-map/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            text = resp.read().decode("utf-8")
+    except TimeoutError:
+        raise ApiError("TIMEOUT", "기관 서버 응답 시간 초과")
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            raise ApiError("NOT_REGISTERED", NOT_REGISTERED_MSG)
+        raise ApiError(str(e.code), "기관 서버 오류")
+    if "SERVICE_KEY_IS_NOT_REGISTERED" in text:
+        raise ApiError("NOT_REGISTERED", NOT_REGISTERED_MSG)
+    return text
+
+
+def _as_list(x):
+    if not x:
+        return []
+    return x if isinstance(x, list) else [x]
+
+
+# ---------------------------------------------------------------- 한국천문연구원: 출몰시각 (일출·남중·일몰)
+SUN_URL = "https://apis.data.go.kr/B090041/openapi/service/RiseSetInfoService/getLCRiseSetInfo"
+
+
+def _hhmm(v):
+    t = str(v or "").strip()
+    if not t or t in ("-", "--"):
+        return None
+    t = t.zfill(6 if len(t) > 4 else 4)
+    return f"{t[0:2]}:{t[2:4]}"
+
+
+def fetch_sun(lat, lon, day=None):
+    day = day or now_kst().strftime("%Y%m%d")
+
+    def load():
+        body = call_api(SUN_URL, {"locdate": day, "latitude": f"{lat:.2f}", "longitude": f"{lon:.2f}",
+                                  "dnYn": "Y", "_type": "json"})
+        it = items_of(body)
+        if not it:
+            raise ApiError("NO_DATA", "출몰시각 자료 없음")
+        it = it[0]
+        return {"date": day, "sunrise": _hhmm(it.get("sunrise")), "transit": _hhmm(it.get("suntransit")),
+                "sunset": _hhmm(it.get("sunset")), "civilDawn": _hhmm(it.get("civilm")), "civilDusk": _hhmm(it.get("civile")),
+                "source": "한국천문연구원 출몰시각 정보"}
+
+    return cached(f"sun:{day}:{lat:.2f},{lon:.2f}", 86400, load)
+
+
+# ---------------------------------------------------------------- 한국천문연구원: 특일 정보 (공휴일)
+HOLIDAY_URL = "https://apis.data.go.kr/B090041/openapi/service/SpcdeInfoService/getRestDeInfo"
+
+
+def fetch_holidays(year, month):
+    def load():
+        body = call_api(HOLIDAY_URL, {"solYear": f"{year:04d}", "solMonth": f"{month:02d}", "numOfRows": 50, "_type": "json"})
+        out = {}
+        for it in items_of(body):
+            d = str(it.get("locdate", ""))
+            if len(d) == 8 and it.get("isHoliday") == "Y":
+                out[f"{d[0:4]}-{d[4:6]}-{d[6:8]}"] = it.get("dateName")
+        return out
+
+    return cached(f"hol:{year}{month:02d}", 86400, load)
+
+
+def holidays_between(d0, d1):
+    out, y, m = {}, d0.year, d0.month
+    while (y, m) <= (d1.year, d1.month):
+        try:
+            out.update(fetch_holidays(y, m))
+        except ApiError:
+            pass
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return out
+
+
+# ---------------------------------------------------------------- 기상청: 중기예보 (5~10일 뒤 날씨·기온)
+MID_LAND_URL = "https://apis.data.go.kr/1360000/MidFcstInfoService/getMidLandFcst"
+MID_TA_URL = "https://apis.data.go.kr/1360000/MidFcstInfoService/getMidTa"
+# 시·도 → (육상예보 구역, 기온 예보 지점)
+MID_REG = {
+    "1100000000": ("11B00000", "11B10101", "서울"), "2600000000": ("11H20000", "11H20201", "부산"),
+    "2700000000": ("11H10000", "11H10701", "대구"), "2800000000": ("11B00000", "11B20201", "인천"),
+    "2900000000": ("11F20000", "11F20501", "광주"), "3000000000": ("11C20000", "11C20401", "대전"),
+    "3100000000": ("11H20000", "11H20101", "울산"), "3611000000": ("11C20000", "11C20404", "세종"),
+    "4100000000": ("11B00000", "11B20601", "수원"), "5100000000": ("11D10000", "11D10301", "춘천"),
+    "4300000000": ("11C10000", "11C10301", "청주"), "4400000000": ("11C20000", "11C20104", "홍성"),
+    "5200000000": ("11F10000", "11F10201", "전주"), "4600000000": ("11F20000", "21F20801", "목포"),
+    "4700000000": ("11H10000", "11H10501", "안동"), "4800000000": ("11H20000", "11H20301", "창원"),
+    "5000000000": ("11G00000", "11G00201", "제주"),
+}
+
+
+def mid_tmfc(now=None):
+    """중기예보는 06시·18시 발표. 가장 최근 발표 시각"""
+    now = now or now_kst()
+    if now.hour >= 18:
+        t = now.replace(hour=18)
+    elif now.hour >= 6:
+        t = now.replace(hour=6)
+    else:
+        t = (now - timedelta(days=1)).replace(hour=18)
+    return t.replace(minute=0, second=0, microsecond=0)
+
+
+def fetch_midterm(area_no):
+    if area_no not in MID_REG:
+        raise ApiError("400", "알 수 없는 지역")
+    land_id, ta_id, ta_name = MID_REG[area_no]
+    tm = mid_tmfc()
+
+    def load():
+        last = None
+        for t in (tm, tm - timedelta(hours=12)):  # 발표 직후 자료가 아직 없으면 직전 발표 사용
+            key = t.strftime("%Y%m%d%H%M")
+            try:
+                land = items_of(call_api(MID_LAND_URL, {"pageNo": 1, "numOfRows": 10, "dataType": "JSON", "regId": land_id, "tmFc": key}))
+                ta = items_of(call_api(MID_TA_URL, {"pageNo": 1, "numOfRows": 10, "dataType": "JSON", "regId": ta_id, "tmFc": key}))
+            except ApiError as e:
+                last = e
+                continue
+            if not land or not ta:
+                continue
+            land, ta = land[0], ta[0]
+            base = t.date()
+            days = []
+            for n in range(3, 11):
+                if f"taMax{n}" not in ta and f"wf{n}Am" not in land and f"wf{n}" not in land:
+                    continue
+                d = base + timedelta(days=n)
+                days.append({
+                    "date": d.isoformat(), "n": n,
+                    "wfAm": land.get(f"wf{n}Am") or land.get(f"wf{n}"), "wfPm": land.get(f"wf{n}Pm") or land.get(f"wf{n}"),
+                    "rnAm": land.get(f"rnSt{n}Am", land.get(f"rnSt{n}")), "rnPm": land.get(f"rnSt{n}Pm", land.get(f"rnSt{n}")),
+                    "taMin": ta.get(f"taMin{n}"), "taMax": ta.get(f"taMax{n}"),
+                })
+            if not days:
+                continue
+            hol = holidays_between(datetime.fromisoformat(days[0]["date"]), datetime.fromisoformat(days[-1]["date"]))
+            for dd in days:
+                dd["holiday"] = hol.get(dd["date"])
+            return {"issued": t.strftime("%Y-%m-%dT%H:%M"), "tempPoint": ta_name, "days": days,
+                    "source": "기상청 중기예보 조회서비스 · 한국천문연구원 특일 정보"}
+        raise last or ApiError("NO_DATA", "중기예보 자료 없음")
+
+    return cached(f"mid:{area_no}:{tm:%Y%m%d%H}", 3 * 3600, load)
+
+
+# ---------------------------------------------------------------- 기상청: 지상(종관, ASOS) 일자료·시간자료
+ASOS_DAY_URL = "https://apis.data.go.kr/1360000/AsosDalyInfoService/getWthrDataList"
+ASOS_HR_URL = "https://apis.data.go.kr/1360000/AsosHourlyInfoService/getWthrDataList"
+# 자외선 관측소와 같은 번호의 지상관측소가 없는 경우 가장 가까운 지상관측소
+ASOS_FOR_UV = {"13": ("185", "고산"), "132": ("129", "서산")}
+
+
+def _num(v):
+    try:
+        return None if v in (None, "") else float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def fetch_asos(uv_station, iso):
+    stn, note_name = ASOS_FOR_UV.get(uv_station, (uv_station, None))
+    ymd = iso.replace("-", "")
+    if iso >= now_kst().strftime("%Y-%m-%d"):
+        raise ApiError("NO_DATA", "지상관측 일자료는 다음 날부터 제공됩니다")
+
+    def load():
+        day = items_of(call_api(ASOS_DAY_URL, {"pageNo": 1, "numOfRows": 1, "dataType": "JSON", "dataCd": "ASOS", "dateCd": "DAY",
+                                               "startDt": ymd, "endDt": ymd, "stnIds": stn}))
+        if not day:
+            raise ApiError("NO_DATA", "이 관측소의 지상관측 일자료가 없습니다")
+        d = day[0]
+        hours = []
+        try:
+            for h in items_of(call_api(ASOS_HR_URL, {"pageNo": 1, "numOfRows": 10, "dataType": "JSON", "dataCd": "ASOS", "dateCd": "HR",
+                                                     "startDt": ymd, "startHh": "10", "endDt": ymd, "endHh": "14", "stnIds": stn})):
+                hours.append({"time": str(h.get("tm", ""))[11:16], "cloud": _num(h.get("dc10Tca")), "sun": _num(h.get("ss")),
+                              "solar": _num(h.get("icsr")), "rain": _num(h.get("rn")), "ta": _num(h.get("ta"))})
+        except ApiError:
+            pass
+        return {"station": stn, "stationName": d.get("stnNm"), "substitute": note_name, "date": iso,
+                "sunshineHours": _num(d.get("sumSsHr")), "possibleSunshine": _num(d.get("ssDur")),
+                "cloudAvg": _num(d.get("avgTca")), "rain": _num(d.get("sumRn")), "snowDepth": _num(d.get("ddMes")),
+                "solarMJ": _num(d.get("sumGsr")), "taMax": _num(d.get("maxTa")), "taMin": _num(d.get("minTa")),
+                "hours": hours, "source": "기상청 지상(종관, ASOS) 일자료·시간자료 조회서비스"}
+
+    return cached(f"asos:{stn}:{ymd}", 86400 * 7, load)
+
+
+# ---------------------------------------------------------------- 산림청 국립산림과학원: 산악기상정보
+MTWX_URL = "https://apis.data.go.kr/1400377/mtweather/mountListSearch"
+
+
+def fetch_mtweather_all():
+    def load():
+        now = now_kst() - timedelta(minutes=20)
+        for back in (0, 60, 120):
+            t = now - timedelta(minutes=back)
+            t = t.replace(minute=t.minute - t.minute % 10)
+            body = call_api(MTWX_URL, {"pageNo": 1, "numOfRows": 1000, "_type": "json", "tm": t.strftime("%Y%m%d%H%M")})
+            items = items_of(body)
+            valid = [it for it in items if _num(it.get("tm2m")) is not None]
+            if len(valid) >= 10:
+                return {"tm": t.strftime("%Y-%m-%d %H:%M"), "items": items}
+        return {"tm": None, "items": []}
+
+    return cached("mtwx:all", 600, load)
+
+
+def search_mtweather(word, addr=""):
+    """산 이름이 같은 관측소 → 없으면 산 주소(시·군)가 같은 관측소. 어느 방식으로 찾았는지 함께 돌려줌."""
+    word = word.strip().replace("_", " ")
+    if not word:
+        return {"items": []}
+    main = word.split()[0]
+    data = fetch_mtweather_all()
+
+    def row(it):
+        return {"name": str(it.get("obsname", "")).strip(), "obsid": it.get("obsid"), "time": it.get("tm"),
+                "ta": _num(it.get("tm2m")), "hm": _num(it.get("hm2m")), "ws": _num(it.get("ws2m")),
+                "wd": it.get("wd2mstr"), "rain": _num(it.get("rn")), "ts": _num(it.get("ts"))}
+
+    valid = [it for it in data["items"] if _num(it.get("tm2m")) is not None]
+    out = [row(it) for it in valid if main in str(it.get("obsname", ""))]
+    how = "name"
+    if not out and addr:
+        # 예: "강원특별자치도 양양군 서면 ..." → "양양"
+        sigun = next((w for w in addr.split()[1:3] if w.endswith(("시", "군"))), "")
+        stem = sigun[:-1] if len(sigun) > 2 else sigun[:-1] or sigun
+        if stem:
+            out = [row(it) for it in valid if str(it.get("obsname", "")).strip().startswith(stem)]
+            how = "sigun"
+    return {"tm": data["tm"], "match": how if out else None, "items": out[:5], "source": "산림청 국립산림과학원 산악기상정보"}
+
+
+# ---------------------------------------------------------------- 산림청: 산불발생통계
+FIRE_URL = "https://apis.data.go.kr/1400000/forestStusService/getfirestatsservice"
+
+
+def fetch_fires(region_name):
+    today = now_kst()
+    start = (today - timedelta(days=365)).strftime("%Y%m%d")
+
+    def load():
+        import xml.etree.ElementTree as ET
+        text = get_text(FIRE_URL, {"numOfRows": 2000, "pageNo": 1, "searchStDt": start, "searchEdDt": today.strftime("%Y%m%d")})
+        root = ET.fromstring(text)
+        code = root.findtext(".//resultCode")
+        if code not in ("00", "0", None):
+            raise ApiError(code, root.findtext(".//resultMsg") or "")
+        rows = []
+        for it in root.iter("item"):
+            g = lambda k: (it.findtext(k) or "").strip()  # noqa: E731
+            try:
+                d = f"{g('startyear')}-{int(g('startmonth')):02d}-{int(g('startday')):02d}"
+            except ValueError:
+                continue
+            rows.append({"date": d, "si": g("locsi"), "gungu": g("locgungu"), "cause": g("firecause"),
+                         "area": _num(g("damagearea"))})
+        return rows
+
+    rows = cached(f"fire:{start}", 6 * 3600, load)
+    mine = [r for r in rows if r["si"].startswith(region_name)]
+    mine.sort(key=lambda r: r["date"], reverse=True)
+    return {"region": region_name, "from": f"{start[0:4]}-{start[4:6]}-{start[6:8]}", "count": len(mine),
+            "nationCount": len(rows), "area": round(sum(r["area"] or 0 for r in mine), 2), "recent": mine[:5],
+            "source": "산림청 산불발생통계(대국민포털)"}
+
+
+# ---------------------------------------------------------------- 디지털트윈국토(브이월드): 주소 찾기, 배경지도
+VW_ADDR_URL = "https://api.vworld.kr/req/address"
+VW_TILE_URL = "https://api.vworld.kr/req/wmts/1.0.0/{key}/{layer}/{z}/{y}/{x}.{ext}"
+VW_LAYERS = {"Base": "png", "white": "png", "midnight": "png", "Hybrid": "png", "Satellite": "jpeg"}
+_tile_cache = {}
+_tile_lock = threading.Lock()
+TILE_CACHE_MAX = 3000
+
+
+def fetch_address(lat, lon):
+    if not VWORLD_KEY:
+        raise ApiError("KEY", "디지털트윈국토 인증키가 없습니다")
+
+    def load():
+        q = urllib.parse.urlencode({"service": "address", "request": "getAddress", "point": f"{lon:.5f},{lat:.5f}",
+                                    "type": "both", "format": "json", "crs": "epsg:4326", "key": VWORLD_KEY})
+        data = _get_plain_json(f"{VW_ADDR_URL}?{q}", timeout=10)
+        res = data.get("response", {})
+        if res.get("status") != "OK":
+            return {"text": None}
+        r = res["result"][0]
+        st = r.get("structure", {})
+        return {"text": r.get("text"), "sido": st.get("level1"), "sigungu": st.get("level2"),
+                "dong": st.get("level4A") or st.get("level4L"), "source": "디지털트윈국토 주소 API"}
+
+    return cached(f"addr:{lat:.4f},{lon:.4f}", 86400, load)
+
+
+def fetch_tile(layer, z, y, x):
+    """배경지도 타일을 서버가 받아 전달 (인증키를 브라우저에 노출하지 않기 위해)"""
+    ext = VW_LAYERS[layer]
+    key = (layer, z, y, x)
+    with _tile_lock:
+        hit = _tile_cache.get(key)
+    if hit:
+        return hit
+    url = VW_TILE_URL.format(key=VWORLD_KEY, layer=layer, z=z, y=y, x=x, ext=ext)
+    req = urllib.request.Request(url, headers={"User-Agent": "uv-health-map/1.0"})
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        data = resp.read()
+        ctype = resp.headers.get("Content-Type", "image/png")
+    if not ctype.startswith("image/"):
+        raise ApiError("TILE", "배경지도 타일을 받지 못했습니다")
+    with _tile_lock:
+        if len(_tile_cache) >= TILE_CACHE_MAX:
+            _tile_cache.pop(next(iter(_tile_cache)))
+        _tile_cache[key] = (ctype, data)
+    return ctype, data
+
 # ---------------------------------------------------------------- HTTP 핸들러
 def nearest_region(lat, lon):
     return min(REGIONS, key=lambda r: (r["lat"] - lat) ** 2 + ((r["lon"] - lon) * math.cos(math.radians(lat))) ** 2)
@@ -785,11 +1128,33 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def send_tile(self, path):
+        # /api/tiles/{layer}/{z}/{y}/{x}
+        parts = path.split("/")[3:]
+        try:
+            layer, z, y, x = parts[0], int(parts[1]), int(parts[2]), int(parts[3].split(".")[0])
+            if layer not in VW_LAYERS or not VWORLD_KEY or not (5 <= z <= 19):
+                raise ValueError
+            ctype, data = fetch_tile(layer, z, y, x)
+        except Exception:  # noqa: BLE001 - 타일 하나 실패는 빈 칸으로
+            self.send_response(404)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", "public, max-age=86400")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
     def do_GET(self):
         url = urllib.parse.urlparse(self.path)
         if not url.path.startswith("/api/"):
             return super().do_GET()
         q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
+        if url.path.startswith("/api/tiles/"):
+            return self.send_tile(url.path)
         try:
             if not SERVICE_KEY:
                 raise ApiError("KEY", "인증키가 없습니다. config.local.json 을 확인하세요.")
@@ -810,14 +1175,32 @@ class Handler(SimpleHTTPRequestHandler):
             except Exception as e:  # noqa: BLE001
                 probe = {"ok": False, "error": str(e)}
             return {"keyLength": len(k), "keyHead": k[:4], "keyTail": k[-4:], "kmaProbe": probe,
-                    "kmaApihubKey": bool(KMA_KEY), "obsRows": len(OBS.rows), "obsLastDate": OBS.last_date()}
+                    "kmaApihubKey": bool(KMA_KEY), "vworldKey": bool(VWORLD_KEY),
+                    "obsRows": len(OBS.rows), "obsLastDate": OBS.last_date()}
         if path == "/api/meta":
-            return {"regions": REGIONS, "diseases": DISEASES, "normals": {"source": "kma_apihub_obs", "lastDate": OBS.last_date()},
+            return {"regions": REGIONS, "baseMaps": bool(VWORLD_KEY), "diseases": DISEASES, "normals": {"source": "kma_apihub_obs", "lastDate": OBS.last_date()},
                     "now": now_kst().isoformat()}
         if path == "/api/obs/meta":
             return obs_meta()
         if path == "/api/obs/anomaly":
-            return obs_anomaly(q.get("station", "108"), q.get("variable", "UV-B"), q.get("date", ""))
+            return obs_anomaly(q.get("station", "108"), q.get("variable", "UV-B"), q.get("date", ""), q.get("samples") == "1")
+        if path == "/api/obs/summary":
+            return obs_summary()
+        if path == "/api/sun":
+            return fetch_sun(float(q["lat"]), float(q["lon"]))
+        if path == "/api/midterm":
+            return fetch_midterm(q.get("areaNo", "1100000000"))
+        if path == "/api/obs/weather":
+            return fetch_asos(q.get("station", "108"), q.get("date", ""))
+        if path == "/api/mtweather":
+            return search_mtweather(q.get("q", ""), q.get("addr", ""))
+        if path == "/api/fires":
+            r = REGION_BY_AREA.get(q.get("areaNo", ""))
+            if not r:
+                raise ApiError("400", "알 수 없는 지역")
+            return fetch_fires(r["name"])
+        if path == "/api/address":
+            return fetch_address(float(q["lat"]), float(q["lon"]))
         if path == "/api/obs/nearest":
             usable = {s for (s, _v) in OBS.series}
             sid, km = uv_obs.nearest_station(OBS_STATIONS, float(q["lat"]), float(q["lon"]), usable)
