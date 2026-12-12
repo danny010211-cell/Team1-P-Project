@@ -224,9 +224,27 @@ const APIS = [
   ["산림청", "산정보·산악기상·산불통계", "등산 안내"],
   ["디지털트윈국토", "배경지도·주소", "지도, 주소 표시"],
   ["Open-Meteo", "고도 (키 없음)", "위치 고도"],
+  ["기상청", "전국 해수욕장 날씨 (수온·파고)", "물놀이 안내"],
+  ["행정안전부·기상청", "법정동코드 · 작물별 농업주산지 상세날씨", "야외 근로(농사일) 안내"],
+  ["질병관리청", "국민건강영양조사 통계", "만성질환 유병률 참고"],
+  ["행정안전부 생활안전지도", "자외선지수·단기예보", "자료 상태 점검 (아래)"],
 ];
+// 같은 자외선 정보를 주는 생활안전지도 자료의 최신 발표 시각을 확인해, 왜 기상청 자료로 판단하는지 보여 줌
+async function loadDataCheck() {
+  const box = $("#dataCheck");
+  if (!box) return;
+  try {
+    const s = await api("/api/safemap/status");
+    const uv = s.uv || {};
+    const when = uv.latest ? `${uv.latest.slice(0, 4)}년 ${+uv.latest.slice(4, 6)}월 ${+uv.latest.slice(6, 8)}일 ${uv.latest.slice(8, 10)}시` : "확인 불가";
+    box.innerHTML = `<b>자료 상태 점검:</b> 행정안전부 생활안전지도 자외선지수의 가장 최근 발표는 ${esc(when)}${uv.ageDays != null ? `(약 ${Math.round(uv.ageDays)}일 전)` : ""}${uv.usable ? "입니다." : "로 멈춰 있어, 화면의 자외선 판단에는 매일 발표되는 기상청 자료를 씁니다."} 생활안전지도 단기예보는 ${s.forecast?.hasDate ? "날짜가 있습니다." : "날짜 정보가 없어 쓰지 않습니다."}`;
+  } catch (e) {
+    box.textContent = `자료 상태 점검: 생활안전지도 응답 없음 (${e.message})`;
+  }
+}
 async function loadDataSection() {
   $("#apiList").innerHTML = APIS.map(([o, n, u]) => `<li><b>${esc(o)}</b><div>${esc(n)}<br><span>${esc(u)}</span></div></li>`).join("");
+  loadDataCheck();
   let s;
   try { s = await api("/api/obs/summary"); } catch (e) { $("#dataStats").innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
   state.summary = s;
@@ -537,7 +555,10 @@ async function renderGuide() {
     ${wx && wx.items?.length ? `<div class="info">산 현재 날씨 (${wx.match === "name" ? "같은 산" : "같은 시·군"} 산악기상 관측소, ${esc(wx.tm)}): ${wx.items.slice(0, 2).map((x) => `${esc(x.name)} ${x.ta ?? "–"}°C·바람 ${x.ws ?? "–"}m/s`).join(" / ")}</div>` : ""}
     ${envs.map((e) => `<div class="warn">${e.id === "snow" && snowGround && !state.env.has("snow") ? "<b>기상청 단기예보상 눈이 쌓였을 수 있습니다.</b> " : ""}${esc(e.note)} 반사율은 계산에 넣지 않았습니다.</div>`).join("")}
     <div id="fireBox"></div>
+    <div id="seaBox"></div>
+    <div id="farmBox"></div>
     <p class="src">출처: 기상청 자외선지수 대응요령, ${esc(window.WHO_GUIDE_NAME || "WHO Global Solar UV Index")}</p>`;
+  renderGuideExtras();
   if (state.activity === "hiking") {
     const areaNo = state.areaNo;
     try {
@@ -545,6 +566,42 @@ async function renderGuide() {
       if (state.activity === "hiking" && state.areaNo === areaNo && $("#fireBox")) {
         $("#fireBox").innerHTML = `<div class="warn">${esc(f.region)} 최근 1년 산불 <b>${f.count}건</b>${f.recent[0] ? ` (최근 ${f.recent[0].date} ${esc(f.recent[0].gungu)})` : ""}. 산에서는 화기 사용·흡연이 금지됩니다. <small>산림청 산불발생통계</small></div>`;
       }
+    } catch (_) { /* 보조 정보 */ }
+  }
+}
+
+// 물놀이: 가까운 해수욕장 바다 상태 / 야외 근로: 시·군 농업주산지 날씨
+async function renderGuideExtras() {
+  const areaNo = state.areaNo, act = state.activity;
+  if (act === "water" && $("#seaBox")) {
+    const p = state.point || state.region?.region;
+    try {
+      const b = await api(`/api/beach?lat=${(+p.lat).toFixed(4)}&lon=${(+p.lon).toFixed(4)}`);
+      if (state.activity !== "water" || !$("#seaBox")) return;
+      const f = b.fcst || {};
+      $("#seaBox").innerHTML = `<div class="info">가까운 해수욕장 예보 지점(${b.num}번, 약 ${b.km}km): 수온 <b>${b.waterTemp ?? "–"}°C</b> · 파고 <b>${b.wave ?? "–"}m</b> · 오늘 최고기온 ${f.tmpMax ?? "–"}°C · 최대 풍속 ${f.windMax ?? "–"}m/s.
+        물속에 있어도 자외선은 닿으니 물에서 나온 뒤 차단제를 다시 바르세요.${b.km > 30 ? " 가까운 해수욕장이 멀어 참고용입니다." : ""} <small>기상청 전국 해수욕장 날씨 (API가 이름을 주지 않아 번호로 표시)</small></div>`;
+    } catch (_) { /* 보조 정보 */ }
+  }
+  if (act === "worker" && $("#farmBox")) {
+    try {
+      const sg = await api(`/api/sigungu?areaNo=${areaNo}`);
+      if (state.activity !== "worker" || state.areaNo !== areaNo || !$("#farmBox")) return;
+      const items = sg.items.filter((x) => !/\S+시 \S+구$/.test(x.name));
+      $("#farmBox").innerHTML = `<div class="info">농사일이라면 — 시·군·구 <select id="farmSel" aria-label="시·군·구">${items.map((x) => `<option value="${x.code}">${esc(x.name)}</option>`).join("")}</select>
+        <span id="farmOut"></span> <small>법정동코드(행정안전부) · 작물별 농업주산지 상세날씨(기상청)</small></div>`;
+      const load = async (code) => {
+        $("#farmOut").textContent = " 불러오는 중…";
+        try {
+          const f = await api(`/api/farmwx?areaId=${code}`);
+          if ($("#farmSel")?.value !== code) return;
+          $("#farmOut").innerHTML = f.isMainArea
+            ? ` 어제 최고 <b>${f.taMax ?? "–"}°C</b>·습도 ${f.rhm ?? "–"}%·강수 ${f.rain ?? "–"}mm · 주산지 작물: ${f.crops.slice(0, 5).map(esc).join(", ")}${f.crops.length > 5 ? " 외" : ""}. 밭일은 한낮에 오래 밖에 있어 누적 노출이 커집니다.`
+            : " 이 시·군·구는 농업주산지 상세날씨 대상이 아닙니다.";
+        } catch (e) { $("#farmOut").textContent = ` (${e.message})`; }
+      };
+      $("#farmSel").addEventListener("change", (e) => load(e.target.value));
+      if (items[0]) load(items[0].code);
     } catch (_) { /* 보조 정보 */ }
   }
 }
@@ -615,7 +672,20 @@ function renderSed() {
 
 // ------------------------------------------------------------------ 7. 건강영향과 진료 현황
 const DZ = [["C44", "기타 피부암"], ["C43", "악성 흑색종"], ["L55", "일광화상"], ["L57", "만성 자외선 피부변화"], ["H25", "노년백내장"], ["H110", "군날개"]];
+async function loadChronic() {
+  const box = $("#chronic");
+  if (!box) return;
+  try {
+    const k = await api("/api/knhanes");
+    if (!k.items.length) return;
+    box.innerHTML = `<h3 class="sub">자외선 걱정에 야외활동을 끊지는 마세요</h3>
+      <p class="small">성인 만성질환 유병률(${esc(k.items[0].year)}년): ${k.items.map((x) => `${esc(x.name)} <b>${x.all ?? "–"}%</b>`).join(" · ")}.
+      만성질환 관리에는 꾸준한 신체활동이 권장됩니다(WHO 신체활동 지침). 자외선이 강한 한낮을 피해 아침·저녁에 활동하고, 낮에는 모자·차단제를 챙기세요.
+      이 통계는 자외선과 이 질환들의 관련을 보여 주는 자료가 아닙니다. <span class="muted">출처: ${esc(k.source)}</span></p>`;
+  } catch (_) { /* 보조 정보 */ }
+}
 function initHealth() {
+  loadChronic();
   $("#dzChips").innerHTML = DZ.map(([c, n]) => `<button type="button" role="radio" aria-checked="${c === state.disease}" data-c="${c}">${esc(n)}</button>`).join("");
   $$("#dzChips button").forEach((b) => b.addEventListener("click", () => {
     state.disease = b.dataset.c;

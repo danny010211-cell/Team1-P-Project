@@ -1080,6 +1080,221 @@ def fetch_fires(region_name):
             "source": "산림청 산불발생통계(대국민포털)"}
 
 
+# ---------------------------------------------------------------- 기상청: 전국 해수욕장 날씨 (② 물놀이)
+BEACH_URL = "https://apis.data.go.kr/1360000/BeachInfoservice/"
+_BEACH_PATH = os.path.join(ROOT, "data", "beach_points.json")   # tools/build_beach_index.py 로 생성
+
+
+def _beach_points():
+    def load():
+        if not os.path.exists(_BEACH_PATH):
+            return []
+        with open(_BEACH_PATH, encoding="utf-8") as f:
+            return json.load(f)["points"]
+    return cached("beach:points", 86400 * 30, load)
+
+
+def fetch_beach(lat, lon):
+    """가장 가까운 해수욕장 예보 지점의 수온·파고(관측)와 오늘 해변 예보. API가 이름을 주지 않아 번호·거리로 표시."""
+    pts = _beach_points()
+    if not pts:
+        raise ApiError("NO_DATA", "해수욕장 지점 목록이 없습니다 (tools/build_beach_index.py 실행 필요)")
+
+    def km(p):
+        dy = (p["lat"] - lat) * 111.0
+        dx = (p["lon"] - lon) * 111.0 * math.cos(math.radians(lat))
+        return math.hypot(dx, dy)
+
+    p = min(pts, key=km)
+    dist = round(km(p), 1)
+    num = p["num"]
+
+    def load():
+        n = now_kst()
+        out = {"num": num, "lat": p["lat"], "lon": p["lon"], "tideStation": p.get("tideStation"),
+               "source": "기상청 전국 해수욕장 날씨 조회서비스"}
+        st = n.strftime("%Y%m%d%H00")
+        for op, key, name in (("getTwBuoyBeach", "tw", "waterTemp"), ("getWhBuoyBeach", "wh", "wave")):
+            try:
+                it = items_of(call_api(BEACH_URL + op, {"pageNo": 1, "numOfRows": 1, "dataType": "JSON",
+                                                         "searchTime": st, "beach_num": num}))
+                out[name] = _num(it[0].get(key)) if it else None
+                out[name + "Time"] = (it[0].get("tm") if it else None)
+            except Exception:  # noqa: BLE001
+                out[name] = None
+        try:
+            bd, bt = vilage_base(n)
+            items = items_of(call_api(BEACH_URL + "getVilageFcstBeach", {"pageNo": 1, "numOfRows": 400, "dataType": "JSON",
+                                                                         "base_date": bd, "base_time": bt, "beach_num": num}))
+            today = n.strftime("%Y%m%d")
+            rows = [it for it in items if it.get("fcstDate") == today]
+            def vals(cat):
+                return [_num(it.get("fcstValue")) for it in rows if it.get("category") == cat and _num(it.get("fcstValue")) is not None]
+            tmp, wsd, wav = vals("TMP"), vals("WSD"), vals("WAV")
+            out["fcst"] = {"tmpMax": max(tmp) if tmp else None, "windMax": max(wsd) if wsd else None,
+                           "waveMax": max(wav) if wav else None, "base": bd + bt}
+        except Exception:  # noqa: BLE001
+            out["fcst"] = None
+        return out
+
+    r = dict(cached(f"beach:{num}", 1800, load))
+    r["km"] = dist
+    return r
+
+
+# ---------------------------------------------------------------- 행정안전부 법정동코드 + 기상청 작물별 농업주산지 상세날씨 (② 야외 근무: 농사일)
+STANREGION_URL = "https://apis.data.go.kr/1741000/StanReginCd/getStanReginCdList"
+FARM_DAY_URL = "https://apis.data.go.kr/1360000/FmlandWthrInfoService/getDayStatistics"
+
+
+def fetch_sigungu(area_no):
+    """선택한 시·도의 시·군·구 목록(법정동코드 10자리). 농업주산지 날씨의 지역 코드로 사용."""
+    r = REGION_BY_AREA.get(area_no)
+    if not r:
+        raise ApiError("400", "알 수 없는 지역")
+
+    def load():
+        out, page = [], 1
+        sido = area_no[:2]
+        while page <= 15:
+            q = urllib.parse.urlencode({"serviceKey": SERVICE_KEY, "type": "json", "pageNo": page, "numOfRows": 1000,
+                                        "locatadd_nm": r["full"]})
+            with urllib.request.urlopen(urllib.request.Request(f"{STANREGION_URL}?{q}", headers={"User-Agent": "uv-health-map/1.0"}),
+                                        timeout=30) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            if "StanReginCd" not in data:
+                code = (data.get("RESULT") or {}).get("resultCode", "")
+                if code == "INFO-200":   # 해당하는 데이터가 없음
+                    break
+                raise ApiError(code or "ERR", (data.get("RESULT") or {}).get("resultMsg", "법정동코드 응답 오류"))
+            head, rows = data["StanReginCd"][0]["head"], data["StanReginCd"][1]["row"]
+            total = int(head[0]["totalCount"])
+            for x in rows:
+                if x["sido_cd"] == sido and x["umd_cd"] == "000" and x["ri_cd"] == "00" and x["sgg_cd"] != "000":
+                    out.append({"code": x["region_cd"], "name": x["locatadd_nm"].replace(r["full"], "").strip()})
+            if page * 1000 >= total:
+                break
+            page += 1
+        out.sort(key=lambda x: x["name"])
+        if not out and area_no.startswith("36"):   # 세종: 시·군·구가 없는 단층제
+            out = [{"code": area_no, "name": r["full"]}]
+        return {"region": r["full"], "items": out, "source": "행정안전부 행정표준코드 법정동코드"}
+
+    return cached(f"sgg:{area_no}", 86400 * 7, load)
+
+
+def fetch_farm_weather(area_id):
+    """시·군·구가 농업주산지이면 어제(없으면 그제) 일통계: 기온·습도·강수·일조시간과 주산지 작물."""
+    if not (area_id.isdigit() and len(area_id) == 10):
+        raise ApiError("400", "지역 코드가 올바르지 않습니다")
+
+    def load():
+        n = now_kst()
+        for back in (1, 2, 3):
+            ymd = (n - timedelta(days=back)).strftime("%Y%m%d")
+            try:
+                items = items_of(call_api(FARM_DAY_URL, {"pageNo": 1, "numOfRows": 200, "dataType": "JSON",
+                                                         "ST_YMD": ymd, "ED_YMD": ymd, "AREA_ID": area_id, "PA_CROP_SPE_ID": ""}))
+            except ApiError as e:
+                if e.code == "03":      # NO_DATA: 주산지가 아니거나 그날 자료 없음
+                    items = []
+                else:
+                    raise
+            if items:
+                it = items[0]
+                crops = []
+                for x in items:
+                    nm = x.get("paCropName", "")
+                    spe = x.get("paCropSpeName", "")
+                    label = nm + (f"({spe})" if spe and spe != "-" else "")
+                    if label and label not in crops:
+                        crops.append(label)
+                return {"isMainArea": True, "areaName": it.get("areaName"), "date": f"{ymd[:4]}-{ymd[4:6]}-{ymd[6:]}",
+                        "taMax": _num(it.get("dayMaxTa")), "taMin": _num(it.get("dayMinTa")), "taAvg": _num(it.get("dayAvgTa")),
+                        "rhm": _num(it.get("dayAvgRhm")), "rain": _num(it.get("daySumRn")),   # 일조시간(daySumSs)은 확인한 날짜 모두 0으로만 와서 쓰지 않음
+                        "wind": _num(it.get("dayAvgWs")), "warnings": int(_num(it.get("wrnCount")) or 0),
+                        "crops": crops, "source": "기상청 작물별 농업주산지 상세날씨 조회서비스"}
+        return {"isMainArea": False, "source": "기상청 작물별 농업주산지 상세날씨 조회서비스"}
+
+    return cached(f"farm:{area_id}", 6 * 3600, load)
+
+
+# ---------------------------------------------------------------- 질병관리청: 국민건강영양조사 통계 (③ 건강: 만성질환 유병률 참고)
+KNHANES_URL = "https://apis.data.go.kr/1790387/knhanes/statsInfo"
+
+
+def fetch_knhanes():
+    """성인 만성질환 유병률(전국, 최근 조사연도). 자외선과 직접 관련은 없고, '자외선을 피하느라 야외 신체활동을
+    줄이지 말자'는 안내의 배경 자료로만 사용."""
+    def load():
+        out = []
+        for typ in ("01", "02", "03", "04"):
+            q = urllib.parse.urlencode({"serviceKey": SERVICE_KEY, "pageNo": 1, "numOfRows": 300,
+                                        "statsMngCd": "01", "statsTypCd": typ, "resType": "JSON"})
+            try:
+                with urllib.request.urlopen(urllib.request.Request(f"{KNHANES_URL}?{q}", headers={"User-Agent": "uv-health-map/1.0"}),
+                                            timeout=30) as resp:
+                    d = json.loads(resp.read().decode("utf-8"))
+                d = json.loads(d) if isinstance(d, str) else d
+            except Exception:  # noqa: BLE001
+                continue
+            if str(d.get("response", {}).get("header", {}).get("resultCode")) != "00":
+                continue
+            it = (d["response"]["body"].get("items") or {}).get("item") or []
+            it = [it] if isinstance(it, dict) else it
+            if not it:
+                continue
+            last = max(x["statsYr"] for x in it)
+            row = {"name": it[0]["dsesTypNm"], "year": last}
+            for x in it:
+                if x["statsYr"] == last:
+                    key = {"전체 평균": "all", "남자": "male", "여자": "female"}.get(x.get("gndrNm"))
+                    if key:
+                        row[key] = _num(x.get("statsVl"))
+            out.append(row)
+        return {"items": out, "source": "질병관리청 국민건강영양조사 통계 (만 19세 이상 유병률, %)"}
+
+    return cached("knhanes", 86400 * 7, load)
+
+
+# ---------------------------------------------------------------- 생활안전지도(행정안전부): 자외선지수·단기예보 (자료 상태 점검용)
+SAFEMAP_KEY = load_key("SAFEMAP_KEY", "safemapKey") or load_key("생활안전정보_키(자외선지수, 단기예보)", "safemapKey")
+SAFEMAP_URL = "https://www.safemap.go.kr/openapi2/"
+
+
+def fetch_safemap_status():
+    """생활안전지도 자외선지수(IF_0113)의 가장 최근 발표 시각을 확인. 자료가 오래되었으면 화면의 실시간 판단에는
+    쓰지 않고(기상청 자료 사용), 그 사실만 투명하게 보여 준다."""
+    if not SAFEMAP_KEY:
+        raise ApiError("KEY", "생활안전지도 인증키가 없습니다")
+
+    def load():
+        out = {"source": "행정안전부 생활안전지도 OpenAPI"}
+        for code, name in (("IF_0113", "uv"), ("IF_0128", "forecast")):
+            q = urllib.parse.urlencode({"serviceKey": SAFEMAP_KEY, "numOfRows": 300, "pageNo": 1, "returnType": "json"})
+            try:
+                with urllib.request.urlopen(urllib.request.Request(f"{SAFEMAP_URL}{code}?{q}", headers={"User-Agent": "uv-health-map/1.0"}),
+                                            timeout=30) as resp:
+                    items = json.loads(resp.read().decode("utf-8"))["body"]["items"]["item"]
+            except Exception as e:  # noqa: BLE001
+                out[name] = {"ok": False, "error": type(e).__name__}
+                continue
+            if name == "uv":
+                times = sorted({x.get("occrrnc_dt") for x in items if x.get("occrrnc_dt")})
+                latest = times[-1] if times else None
+                age_days = None
+                if latest:
+                    t = datetime.strptime(latest[:10], "%Y%m%d%H").replace(tzinfo=now_kst().tzinfo)
+                    age_days = round((now_kst() - t).total_seconds() / 86400, 1)
+                out[name] = {"ok": True, "count": len(items), "latest": latest, "ageDays": age_days,
+                             "usable": age_days is not None and age_days <= 1}
+            else:
+                out[name] = {"ok": True, "count": len(items), "hasDate": any("date" in k or "dt" in k for k in items[0]) if items else False}
+        return out
+
+    return cached("safemap:status", 3600, load)
+
+
 # ---------------------------------------------------------------- 디지털트윈국토(브이월드): 주소 찾기, 배경지도
 VW_ADDR_URL = "https://api.vworld.kr/req/address"
 VW_TILE_URL = "https://api.vworld.kr/req/wmts/1.0.0/{key}/{layer}/{z}/{y}/{x}.{ext}"
@@ -1202,7 +1417,8 @@ class Handler(SimpleHTTPRequestHandler):
                 probe = {"ok": True}
             except Exception as e:  # noqa: BLE001
                 probe = {"ok": False, "error": str(e)}
-            return {"keyLength": len(k), "keyHead": k[:4], "keyTail": k[-4:], "kmaProbe": probe,
+            # 인증키 일부라도 공개 주소에 보이지 않게 길이·존재 여부만 표시
+            return {"keyLength": len(k), "kmaProbe": probe, "safemapKey": bool(SAFEMAP_KEY),
                     "kmaApihubKey": bool(KMA_KEY), "vworldKey": bool(VWORLD_KEY),
                     "obsRows": len(OBS.rows), "obsLastDate": OBS.last_date()}
         if path == "/api/meta":
@@ -1227,6 +1443,16 @@ class Handler(SimpleHTTPRequestHandler):
             if not r:
                 raise ApiError("400", "알 수 없는 지역")
             return fetch_fires(r["name"])
+        if path == "/api/beach":
+            return fetch_beach(float(q["lat"]), float(q["lon"]))
+        if path == "/api/sigungu":
+            return fetch_sigungu(q.get("areaNo", ""))
+        if path == "/api/farmwx":
+            return fetch_farm_weather(q.get("areaId", ""))
+        if path == "/api/knhanes":
+            return fetch_knhanes()
+        if path == "/api/safemap/status":
+            return fetch_safemap_status()
         if path == "/api/address":
             return fetch_address(float(q["lat"]), float(q["lon"]))
         if path == "/api/obs/nearest":
