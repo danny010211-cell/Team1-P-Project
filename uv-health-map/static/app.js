@@ -33,7 +33,23 @@ const fmtN = (v, d = 2) => (v == null || !Number.isFinite(+v) ? "–" : (+v).toF
 const signed = (v, d = 1) => (v == null ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d));
 
 // ------------------------------------------------------------------ 지도
-const map = L.map("map", { zoomControl: true, minZoom: 6, maxZoom: 16 }).setView([36.2, 127.8], 7);
+// 지도 화면은 남한 범위로 고정: 배경지도(주변 나라 포함)는 그대로 보이되, 남한 밖으로 끌거나
+// 남한 전체가 보이는 정도보다 더 축소할 수 없음
+const KOREA_BOUNDS = L.latLngBounds([33.0, 124.5], [38.75, 131.95]); // 마라도~강원 북단, 백령도~독도
+const map = L.map("map", {
+  zoomControl: true, minZoom: 5, maxZoom: 16, zoomSnap: 0.25,
+  maxBounds: KOREA_BOUNDS.pad(0.04), maxBoundsViscosity: 1.0,
+});
+function fitKoreaMinZoom(first) {
+  const z = Math.max(4, Math.floor(map.getBoundsZoom(KOREA_BOUNDS, false, L.point(12, 12)) * 4) / 4);
+  map.setMinZoom(z);
+  if (first) map.fitBounds(KOREA_BOUNDS, { padding: [6, 6] });
+  else if (map.getZoom() < z) map.setZoom(z);
+}
+fitKoreaMinZoom(true);
+map.on("resize", () => fitKoreaMinZoom(false));
+// 글꼴·패널이 다 그려진 뒤 지도 크기가 바뀌므로 한 번 더 남한 전체(제주 포함)에 맞춤
+window.addEventListener("load", () => { map.invalidateSize(); fitKoreaMinZoom(true); });
 const osmLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', className: "base-tiles",
 }).addTo(map);
@@ -44,7 +60,7 @@ const osmLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   });
   const hybrid = L.layerGroup([vw("Satellite"), vw("Hybrid")]);
   L.control.layers({ "기본 지도": osmLayer, "디지털트윈국토 지도": vw("Base"), "디지털트윈국토 흰색": vw("white"), "위성 사진": hybrid },
-    null, { position: "bottomright", collapsed: true }).addTo(map);
+    null, { position: "topright", collapsed: true }).addTo(map);
 })();
 const regionLayer = L.layerGroup().addTo(map);
 const dermLayer = L.layerGroup().addTo(map);
@@ -80,17 +96,55 @@ function diseaseColor(v, dz) {
   return `rgb(${c.join(",")})`;
 }
 
+// 지도를 축소해도 시·도 원이 겹치지 않게:
+// ① 확대 정도에 따라 원 크기를 줄이고 ② 그래도 겹치는 원은 화면에서 살짝 밀어 띄운 뒤
+//    실제 위치(작은 점)와 가는 선으로 이어 줌. 값과 위치 자료는 바꾸지 않음(그리는 자리만 이동).
+function pinSizeForZoom(z) {
+  if (map.getSize().x < 520) return z < 8 ? 28 : z < 9 ? 36 : 44; // 휴대폰: 숫자만 보이는 작은 원
+  return z < 7 ? 34 : z < 8 ? 40 : z < 9 ? 46 : 52;
+}
+function spreadPins(points, size) {
+  const gap = size + 4;
+  const pos = points.map((p) => ({ x: p.x, y: p.y }));
+  for (let it = 0; it < 60; it++) {
+    let moved = false;
+    for (let i = 0; i < pos.length; i++) for (let j = i + 1; j < pos.length; j++) {
+      const dx = pos[j].x - pos[i].x, dy = pos[j].y - pos[i].y;
+      const d = Math.hypot(dx, dy) || 0.01;
+      if (d < gap) {
+        const push = (gap - d) / 2, ux = d > 0.01 ? dx / d : 1, uy = d > 0.01 ? dy / d : 0;
+        pos[i].x -= ux * push; pos[i].y -= uy * push;
+        pos[j].x += ux * push; pos[j].y += uy * push;
+        moved = true;
+      }
+    }
+    // 원래 자리로 조금씩 당겨서 필요 이상 멀어지지 않게
+    pos.forEach((q, k) => { q.x += (points[k].x - q.x) * 0.04; q.y += (points[k].y - q.y) * 0.04; });
+    if (!moved) break;
+  }
+  return pos;
+}
 function drawRegions() {
   regionLayer.clearLayers();
-  state.overview.forEach((item) => {
+  const size = pinSizeForZoom(map.getZoom());
+  const items = state.overview;
+  const real = items.map((it) => map.latLngToLayerPoint([it.region.lat, it.region.lon]));
+  const shown = spreadPins(real, size);
+  items.forEach((item, k) => {
     const p = regionPinHtml(item);
     const sel = state.selected && state.selected.region.areaNo === item.region.areaNo ? " sel" : "";
     const fb = item.fallbackFrom && state.layer !== "disease" ? "*" : "";
     const html = p.color
-      ? `<div class="uv-pin${sel}" style="background:${p.color}"><span class="v">${p.html}${fb}</span><small>${esc(p.sub)}</small></div>`
-      : p.html;
-    const m = L.marker([item.region.lat, item.region.lon], {
-      icon: L.divIcon({ className: "", html, iconSize: [52, 52], iconAnchor: [26, 26] }),
+      ? `<div class="uv-pin z${size}${sel}" style="background:${p.color};width:${size}px;height:${size}px"><span class="v">${p.html}${fb}</span><small>${esc(p.sub)}</small></div>`
+      : p.html.replace('class="uv-pin', `style="width:${size}px;height:${size}px" class="uv-pin z${size}`);
+    const at = map.layerPointToLatLng(shown[k]);
+    if (Math.hypot(shown[k].x - real[k].x, shown[k].y - real[k].y) > size * 0.45) {
+      const trueLL = [item.region.lat, item.region.lon];
+      L.polyline([trueLL, at], { color: "#142f4c", weight: 1.2, opacity: 0.55, interactive: false }).addTo(regionLayer);
+      L.circleMarker(trueLL, { radius: 3, color: "#fff", weight: 1.5, fillColor: "#142f4c", fillOpacity: 0.9, interactive: false }).addTo(regionLayer);
+    }
+    const m = L.marker(at, {
+      icon: L.divIcon({ className: "", html, iconSize: [size, size], iconAnchor: [size / 2, size / 2] }),
       title: item.region.full,
     });
     m.on("click", (e) => { L.DomEvent.stopPropagation(e); selectPoint(item.region.lat, item.region.lon, item.region.areaNo); });
@@ -98,6 +152,7 @@ function drawRegions() {
   });
   drawLegend();
 }
+map.on("zoomend", () => { if (state.overview) drawRegions(); });
 
 function drawLegend() {
   let h = "";
@@ -140,7 +195,7 @@ $("#locateBtn").addEventListener("click", () => {
 async function selectPoint(lat, lon, areaNo) {
   state.point = { lat, lon };
   if (hereMarker) hereMarker.remove();
-  hereMarker = L.marker([lat, lon], { icon: L.divIcon({ className: "", html: '<div class="here-pin"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false }).addTo(map);
+  hereMarker = L.marker([lat, lon], { icon: L.divIcon({ className: "", html: '<div class="here-pin"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false, zIndexOffset: -1000 }).addTo(map);
   dermLayer.clearLayers();
   $("#dermList").innerHTML = "";
 
@@ -196,6 +251,69 @@ function renderPlace() {
   $("#wxBox").innerHTML = w
     ? `<b>${w.tmpMax != null ? Math.round(w.tmpMax) + "°" : "-"}</b> / ${w.tmpMin != null ? Math.round(w.tmpMin) + "°" : "-"}<br>${esc(w.sky)}${w.pty && w.pty !== "없음" ? " · " + esc(w.pty) : ""}`
     : "";
+  renderTodayWx();
+}
+
+// ------------------------------------------------------------------ 지도 오른쪽 아래: 오늘의 날씨 + 옷차림 한마디
+// 옷차림은 흔히 쓰는 '기온별 옷차림' 구간(하루 최고·최저 기온의 평균 기준)을 참고한 생활 안내이며 건강 판정이 아님
+const CLOTHES = [
+  { min: 28, wear: "민소매나 반팔, 반바지 같은 가벼운", mood: "무더운" },
+  { min: 23, wear: "반팔이나 얇은 셔츠, 면바지", mood: "더운" },
+  { min: 20, wear: "얇은 긴팔이나 가디건, 면바지", mood: "포근한" },
+  { min: 17, wear: "얇은 니트나 맨투맨, 가디건", mood: "선선한" },
+  { min: 12, wear: "가벼운 재킷이나 가디건", mood: "쌀쌀한" },
+  { min: 9, wear: "재킷이나 트렌치코트, 니트", mood: "꽤 쌀쌀한" },
+  { min: 5, wear: "코트에 니트, 내복", mood: "추운" },
+  { min: -99, wear: "패딩이나 두꺼운 코트, 목도리와 장갑", mood: "매우 추운" },
+];
+function skyIcon(sky, pty) {
+  if (pty && pty !== "없음" && pty !== "-") return /눈/.test(pty) ? "🌨️" : "🌧️";
+  return { 맑음: "☀️", 구름많음: "⛅", 흐림: "☁️" }[sky] || "🌤️";
+}
+// 넓은 화면: 지도 오른쪽 아래 / 좁은 화면·휴대폰: 패널 맨 위 (지도를 가리지 않게)
+const wxMQ = window.matchMedia("(max-width: 1100px)"); // 지도 폭이 좁으면 제주 등을 가리므로 패널로
+function placeTodayWx() {
+  const box = $("#todayWx");
+  if (!box) return;
+  const target = wxMQ.matches ? document.querySelector(".panel") : document.querySelector(".map-wrap");
+  if (box.parentElement !== target) target.prepend(box);
+}
+wxMQ.addEventListener("change", placeTodayWx);
+placeTodayWx();
+function renderTodayWx() {
+  const box = $("#todayWx");
+  if (!box) return;
+  const w = state.weather, s = state.selected;
+  if (!w || !s) { box.innerHTML = s ? '<span class="loading">오늘의 날씨 확인 중…</span>' : ""; return; }
+  const now = w.now || {};
+  const sky = now.sky || w.sky, pty = now.pty || w.pty;
+  const hi = w.tmpMax, lo = w.tmpMin;
+  const base = hi != null && lo != null ? (hi + lo) / 2 : (now.tmp ?? hi ?? lo);
+  const c = base == null ? null : CLOTHES.find((x) => base >= x.min);
+  const tips = [];
+  const wet = pty && pty !== "없음" && pty !== "-";
+  const skyWord = wet ? `${pty} 소식이 있는` : { 맑음: "맑고", 구름많음: "구름이 많고", 흐림: "흐리고" }[sky] || "";
+  let line = c ? `오늘은 ${skyWord} ${c.mood} 날이에요. ${c.wear} 차림을 추천해요.` : `오늘 날씨: ${esc(sky || "-")}`;
+  if (wet || +(now.pop ?? w.pop) >= 60) tips.push("☂️ 우산을 챙기세요");
+  if (hi != null && lo != null && hi - lo >= 10) tips.push("🧥 일교차가 커요, 겉옷을 하나 더");
+  if (now.wind != null && now.wind >= 7) tips.push("💨 바람이 강해 더 춥게 느껴질 수 있어요");
+  if (w.snow?.likelyOnGround) tips.push("❄️ 눈길 미끄럼 주의, 눈에 반사된 자외선도 조심");
+  const uvi = s.absolute?.uvi;
+  if (uvi != null) {
+    const lv = levelOf(uvi);
+    tips.push(uvi >= 3 ? `🧴 자외선 ${lv.key}: 모자·선글라스·차단제` : `🌤️ 자외선 ${lv.key}: 오래 밖에 있으면 차단제`);
+  }
+  box.innerHTML = `
+    <div class="tw-head"><b>오늘의 날씨</b><span>${esc(s.region.name)}${now.time ? ` · ${now.time} 예보` : ""}</span></div>
+    <div class="tw-main">
+      <span class="tw-ico" aria-hidden="true">${skyIcon(sky, pty)}</span>
+      <span class="tw-tmp">${now.tmp != null ? Math.round(now.tmp) : "–"}<small>°</small></span>
+      <span class="tw-meta">${esc(sky || "-")}${wet ? " · " + esc(pty) : ""}<br>
+        최고 ${hi != null ? Math.round(hi) + "°" : "–"} · 최저 ${lo != null ? Math.round(lo) + "°" : "–"}</span>
+    </div>
+    <p class="tw-line">${line}</p>
+    ${tips.length ? `<ul class="tw-tips">${tips.map((t) => `<li>${t}</li>`).join("")}</ul>` : ""}
+    <div class="tw-src">기상청 단기예보 · 옷차림은 흔히 쓰는 기온별 기준을 참고한 안내</div>`;
 }
 
 function todayStr() {

@@ -530,7 +530,35 @@ def summarize_weather(items, past, base, nx, ny):
     past_snow = sum_snow([r for r in past if r["fcstDate"] < today or int(r["fcstTime"]) <= n.hour * 100])
     upcoming_snow = sum_snow([r for r in items if r["fcstDate"] == today])
     tmps = [float(v["TMP"]) for v in today_hours.values() if "TMP" in v]
+    # 오후 발표분에는 이미 지난 시간이 빠져 있으므로, 기상청 일 최고(TMX)·최저(TMN) 예보가 있으면 함께 반영
+    for r in list(items) + list(past):
+        if r.get("fcstDate") == today and r.get("category") in ("TMX", "TMN"):
+            try:
+                tmps.append(float(r["fcstValue"]))
+            except (TypeError, ValueError):
+                pass
+    # 지금 시각에 가장 가까운 예보 시간(현재 시각 이후 첫 칸): 오늘의 날씨 칸에 사용
+    cur_key = n.strftime("%Y%m%d%H00")
+    later = sorted(k for k in hours if k >= cur_key)
+    cur = hours[later[0]] if later else {}
+
+    def num(v):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
+
+    now_info = {
+        "time": (later[0][8:10] + ":00") if later else None,
+        "tmp": num(cur.get("TMP")),
+        "sky": sky_names.get(cur.get("SKY", ""), None),
+        "pty": pty_names.get(cur.get("PTY", ""), None),
+        "pop": num(cur.get("POP")),
+        "wind": num(cur.get("WSD")),
+        "humidity": num(cur.get("REH")),
+    } if cur else None
     return {
+        "now": now_info,
         "grid": {"nx": nx, "ny": ny},
         "base": base,
         "sky": sky_names.get(noon.get("SKY", ""), "-"),
