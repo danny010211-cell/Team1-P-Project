@@ -405,6 +405,25 @@ function drawHist(r) {
 
 // ------------------------------------------------------------------ 4. 오늘 전국 지도
 let map, pinLayer;
+
+// 확대·이동한 뒤 버튼 하나로 처음 지도(전국)로 돌아가기
+function addHomeButton(map, goHome) {
+  const Home = L.Control.extend({
+    options: { position: "topleft" },
+    onAdd() {
+      const box = L.DomUtil.create("div", "leaflet-bar home-ctl");
+      const a = L.DomUtil.create("a", "", box);
+      a.href = "#"; a.role = "button"; a.title = "처음 지도로 (전국 보기)";
+      a.setAttribute("aria-label", "처음 지도로 돌아가기");
+      a.innerHTML = '<span aria-hidden="true">⟲</span> 전국';
+      L.DomEvent.disableClickPropagation(box);
+      L.DomEvent.on(a, "click", (e) => { L.DomEvent.preventDefault(e); goHome(); });
+      return box;
+    },
+  });
+  new Home().addTo(map);
+}
+const homeBounds = () => (state.overview?.length ? L.latLngBounds(state.overview.map((x) => [x.region.lat, x.region.lon])).pad(0.08) : L.latLngBounds([33.0, 124.5], [38.75, 131.95]));
 function initMap() {
   map = L.map("map", { minZoom: 6, maxZoom: 12, scrollWheelZoom: false, zoomSnap: 0.25 }).setView([36.1, 127.8], 6.75);
   const vw = L.tileLayer("/api/tiles/white/{z}/{y}/{x}", { minZoom: 6, maxZoom: 19, attribution: "디지털트윈국토(브이월드)" });
@@ -414,6 +433,7 @@ function initMap() {
   });
   vw.addTo(map);
   pinLayer = L.layerGroup().addTo(map);
+  addHomeButton(map, () => map.flyToBounds(homeBounds(), { duration: 0.6 }));
   $$(".seg button").forEach((b) => b.addEventListener("click", () => {
     state.layer = b.dataset.layer;
     $$(".seg button").forEach((x) => x.setAttribute("aria-checked", String(x === b)));

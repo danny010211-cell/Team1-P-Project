@@ -391,3 +391,7 @@ table.params td:first-child { white-space: nowrap; font-weight: 600; }
   .legend .sw i { width: 9px; height: 9px; }
   .legend .note { display: none; }
 }
+
+/* 처음 지도로 버튼 (확대·축소 버튼 아래) */
+.home-ctl a { width: auto !important; padding: 0 9px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.home-ctl a span { font-size: 15px; margin-right: 2px; }
