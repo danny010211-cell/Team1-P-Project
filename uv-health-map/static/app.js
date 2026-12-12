@@ -485,6 +485,8 @@ async function searchMountain() {
 function setActivity(id) {
   state.activity = id;
   renderFire();
+  renderSea();
+  renderFarm();
   const a = ACTIVITIES.find((x) => x.id === id);
   document.querySelectorAll("#actChips button").forEach((b) => b.classList.toggle("on", b.dataset.id === id));
   $("#hStart").value = a.hours[0];
@@ -1062,6 +1064,8 @@ async function loadExtras(lat, lon) {
       .catch((e) => { $("#midCard").innerHTML = `<h3>5~10일 뒤 날씨 전망</h3><p class="err-msg">${esc(e.message)}</p>`; });
   }
   renderFire();
+  renderSea();
+  renderFarm();
 }
 
 function renderSun(s) {
@@ -1119,6 +1123,116 @@ async function renderFire() {
   }
 }
 
+// ------------------------------------------------------------------ ② 물놀이: 가까운 해수욕장 바다 상태 (기상청 전국 해수욕장 날씨)
+async function renderSea() {
+  const card = $("#seaCard");
+  const p = state.point;
+  if (state.activity !== "water" || !p) { card.hidden = true; return; }
+  card.hidden = false;
+  card.innerHTML = '<h4>가까운 해수욕장 바다 상태</h4><div class="loading">불러오는 중…</div>';
+  try {
+    const b = await api(`/api/beach?lat=${p.lat.toFixed(4)}&lon=${p.lon.toFixed(4)}`);
+    if (state.activity !== "water" || state.point !== p) return;
+    const t = (x) => (x ? `${x.slice(8, 10)}:${x.slice(10, 12)}` : "");
+    const f = b.fcst || {};
+    card.innerHTML = `<h4>가까운 해수욕장 바다 상태 <small class="h-sub">기상청 해수욕장 예보 지점 ${b.num}번 · 약 ${b.km}km${b.tideStation ? " · " + esc(b.tideStation) + " 조위 권역" : ""}</small></h4>
+      <div class="mtwx">
+        <div>수온 <b>${b.waterTemp ?? "–"}°C</b>${b.waterTempTime ? ` <small>${t(b.waterTempTime)} 관측</small>` : ""}</div>
+        <div>파고 <b>${b.wave ?? "–"}m</b>${b.waveTime ? ` <small>${t(b.waveTime)} 관측</small>` : ""}</div>
+        <div>오늘 최고기온 <b>${f.tmpMax ?? "–"}°C</b></div>
+        <div>최대 풍속 <b>${f.windMax ?? "–"}m/s</b> · 최대 파고 예보 <b>${f.waveMax ?? "–"}m</b></div>
+      </div>
+      ${b.km > 30 ? `<p class="src">선택한 위치에서 가장 가까운 해수욕장 지점도 ${b.km}km 떨어져 있어 참고용입니다.</p>` : ""}
+      <p class="src">물 위에서는 바닷물 반사가 더해지고, 물속에 있어도 자외선은 닿습니다. 물에서 나온 뒤에는 차단제를 다시 바르세요. 기상청 API가 해수욕장 이름은 주지 않아 번호와 거리로 표시합니다. 출처: ${esc(b.source)}</p>`;
+  } catch (e) {
+    card.innerHTML = `<h4>가까운 해수욕장 바다 상태</h4><p class="err-msg">${esc(e.message)}</p>`;
+  }
+}
+
+// ------------------------------------------------------------------ ② 야외 근로(농사일): 시·군 농업주산지 날씨 (법정동코드 + 농업주산지 상세날씨)
+async function renderFarm() {
+  const card = $("#farmCard");
+  const areaNo = state.selected?.region?.areaNo;
+  if (state.activity !== "worker" || !areaNo) { card.hidden = true; return; }
+  card.hidden = false;
+  if (state.farmArea !== areaNo) {
+    state.farmArea = areaNo;
+    card.innerHTML = '<h4>농사일이라면: 우리 시·군 농업주산지 날씨</h4><div class="loading">시·군·구 목록 불러오는 중…</div>';
+    try {
+      const sg = await api(`/api/sigungu?areaNo=${areaNo}`);
+      if (state.farmArea !== areaNo) return;
+      const want = state.address?.sigungu || "";
+      const items = sg.items.filter((x) => !/\S+시 \S+구$/.test(x.name)); // 시 아래 구는 주산지 단위가 아니므로 제외
+      const pick = items.find((x) => want && want.startsWith(x.name)) || items[0];
+      card.innerHTML = `<h4>농사일이라면: 우리 시·군 농업주산지 날씨</h4>
+        <label class="row-lbl">시·군·구 <select id="farmSel">${items.map((x) =>
+          `<option value="${x.code}" ${x === pick ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
+        <div id="farmBody"></div>
+        <p class="src">지역 코드: ${esc(sg.source)}</p>`;
+      $("#farmSel").addEventListener("change", (e) => loadFarm(e.target.value));
+      if (pick) loadFarm(pick.code);
+    } catch (e) {
+      card.innerHTML = `<h4>농사일이라면</h4><p class="err-msg">${esc(e.message)}</p>`;
+    }
+  }
+}
+async function loadFarm(code) {
+  const box = $("#farmBody");
+  if (!box) return;
+  box.innerHTML = '<div class="loading">불러오는 중…</div>';
+  try {
+    const f = await api(`/api/farmwx?areaId=${code}`);
+    if ($("#farmSel")?.value !== code) return;
+    if (!f.isMainArea) {
+      box.innerHTML = '<p class="src">이 시·군·구는 기상청 농업주산지 상세날씨 대상 지역이 아닙니다. 다른 시·군을 골라 보세요.</p>';
+      return;
+    }
+    box.innerHTML = `<div class="mtwx">
+        <div>${esc(f.date)} 최고 <b>${f.taMax ?? "–"}°C</b> · 최저 <b>${f.taMin ?? "–"}°C</b></div>
+        <div>평균 습도 <b>${f.rhm ?? "–"}%</b> · 강수 <b>${f.rain ?? "–"}mm</b> · 바람 <b>${f.wind ?? "–"}m/s</b></div>
+        ${f.warnings ? `<div>기상특보 <b>${f.warnings}건</b></div>` : ""}
+      </div>
+      <p class="src">주산지 작물: ${f.crops.map(esc).join(", ")}</p>
+      <p class="src">밭일·과수원 일은 한낮에 오래 밖에 있게 되어 하루 누적 노출이 커집니다. 작업 시간을 ④ 누적 노출 탭에 넣어 보세요. 출처: ${esc(f.source)} (어제 일통계)</p>`;
+  } catch (e) {
+    box.innerHTML = `<p class="err-msg">${esc(e.message)}</p>`;
+  }
+}
+
+// ------------------------------------------------------------------ ③ 건강: 성인 만성질환 유병률 (질병관리청 국민건강영양조사)
+async function renderChronic() {
+  const card = $("#chronicCard");
+  try {
+    const k = await api("/api/knhanes");
+    if (!k.items.length) { card.hidden = true; return; }
+    card.innerHTML = `<h3>자외선 걱정에 야외활동을 끊지는 마세요 <small class="h-sub">성인 만성질환 유병률 (${esc(k.items[0].year)}년)</small></h3>
+      <div class="dz-sum">${k.items.map((x) => `<div><div class="k">${esc(x.name)}</div><div class="n">${x.all ?? "–"}<small>%</small></div>
+        <div class="k">남 ${x.male ?? "–"} · 여 ${x.female ?? "–"}</div></div>`).join("")}</div>
+      <p class="src">우리나라 성인 열 명 중 두세 명이 고혈압·고콜레스테롤혈증을 가지고 있고, 이런 만성질환 관리에는 꾸준한 신체활동이 권장됩니다(WHO 신체활동 지침). 자외선이 강한 한낮을 피해 아침·저녁에 걷고, 낮에 나갈 때는 모자·차단제를 챙기세요.</p>
+      <p class="src">이 통계는 자외선과 이 질환들의 관련을 보여 주는 자료가 아닙니다. 출처: ${esc(k.source)}</p>`;
+  } catch (e) {
+    card.hidden = true;
+  }
+}
+
+// ------------------------------------------------------------------ ① 자료 상태 점검: 생활안전지도 자외선지수 최신 발표 시각
+async function renderDataStatus() {
+  const box = $("#dataStatusBody");
+  try {
+    const s = await api("/api/safemap/status");
+    const uv = s.uv || {};
+    const when = uv.latest ? `${uv.latest.slice(0, 4)}-${uv.latest.slice(4, 6)}-${uv.latest.slice(6, 8)} ${uv.latest.slice(8, 10)}시` : "확인 불가";
+    box.innerHTML = `<table class="params">
+        <tr><td>기상청 생활기상지수</td><td>${esc(state.selected?.uv?.issued?.replace("T", " ") || "–")} 발표 · <b>화면의 자외선지수로 사용</b></td></tr>
+        <tr><td>생활안전지도 자외선지수</td><td>${esc(when)} 발표${uv.ageDays != null ? ` (약 ${Math.round(uv.ageDays)}일 전)` : ""} · ${uv.usable ? "최신" : "<b>오래된 자료라 판단에 쓰지 않음</b>"}</td></tr>
+        <tr><td>생활안전지도 단기예보</td><td>${s.forecast?.ok ? `시·군·구 ${s.forecast.count}곳 응답` : "응답 없음"} · ${s.forecast?.hasDate ? "날짜 있음" : "<b>날짜 정보가 없어 쓰지 않음</b>"}</td></tr>
+      </table>
+      <p class="src">같은 자외선 정보를 주는 기관 자료를 함께 확인해서, 가장 최신이고 날짜가 분명한 기상청 자료로 판단합니다. 출처: 기상청, ${esc(s.source)}</p>`;
+  } catch (e) {
+    box.innerHTML = `<p class="err-msg">${esc(e.message)}</p>`;
+  }
+}
+
 // ------------------------------------------------------------------ 탭
 document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
   document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === t));
@@ -1131,6 +1245,7 @@ document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () 
   [initAge, initDose, initActivity, initHealth, () => setAgeGroup(state.ageGroup), initObs].forEach((fn) => {
     try { fn(); } catch (e) { console.error("초기화 실패:", fn.name, e); }
   });
+  renderChronic();
   $("#uvTypes").innerHTML = `<details class="more inner" open><summary>자외선 A·B란?</summary><dl>${UV_TYPES.map((t) =>
     `<dt>${t.k} <small>${t.nm}</small></dt><dd>${esc(t.d)}</dd>`).join("")}</dl>
     <p class="src">출처: ${esc(WHO_GUIDE_NAME)} · 질병관리청 국가건강정보포털</p></details>`;
@@ -1144,6 +1259,7 @@ document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () 
     drawRegions();
     const seoul = ov.regions[0].region;
     await selectPoint(seoul.lat, seoul.lon, seoul.areaNo);
+    renderDataStatus();
   } catch (e) {
     $("#topMeta").textContent = "자료 수신 실패";
     $("#placeName").textContent = "서버에 연결하지 못했습니다";
