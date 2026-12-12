@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UV Health Guide · 자외선 환경 분석 및 건강보건 정보 플랫폼</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://hangeul.pstatic.net/hangeul_static/css/maru-buri.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css?v=20261212a">
+</head>
+<body>
+<a class="skip" href="#s-why">본문으로 건너뛰기</a>
+
+<nav class="rail" aria-label="발표 순서">
+  <a class="rail-brand" href="#top">UV Health Guide</a>
+  <ol id="railList">
+    <li><a href="#top">오늘의 자외선</a></li>
+    <li><a href="#s-why">왜 필요한가</a></li>
+    <li><a href="#s-data">어떤 자료를 쓰는가</a></li>
+    <li><a href="#s-model">이상 탐지 모형</a></li>
+    <li><a href="#s-map">오늘 전국</a></li>
+    <li><a href="#s-act">위치·활동 맞춤 안내</a></li>
+    <li><a href="#s-sed">누적 노출량 SED</a></li>
+    <li><a href="#s-health">건강영향과 진료 현황</a></li>
+    <li><a href="#s-limits">근거와 한계</a></li>
+  </ol>
+  <p class="rail-keys">키보드 ↓ 다음 · ↑ 이전</p>
+  <a class="rail-v1" href="/">버전 1 화면 보기</a>
+</nav>
+
+<main>
+  <!-- 첫 화면: 오늘 해 곡선 -->
+  <header class="hero" id="top">
+    <div class="hero-top">
+      <p class="hero-brand">UV Health Guide<span>자외선 환경 분석 및 건강보건 정보 플랫폼</span></p>
+      <div class="place-pick">
+        <label for="regionSel" class="sr">지역 선택</label>
+        <select id="regionSel"></select>
+        <button type="button" id="locBtn">내 위치</button>
+      </div>
+    </div>
+    <h1 id="heroTitle">오늘의 자외선</h1>
+    <p class="hero-addr" id="heroAddr"></p>
+    <figure class="arc-wrap">
+      <svg id="arc" viewBox="0 0 1000 380" role="img" aria-labelledby="arcDesc"></svg>
+      <figcaption id="arcDesc" class="sr">일출부터 일몰까지 해의 경로와 시간대별 자외선지수 예보</figcaption>
+    </figure>
+    <div class="hero-facts" id="heroFacts"></div>
+    <p class="hero-note" id="heroNote"></p>
+  </header>
+
+  <!-- 1. 배경 -->
+  <section id="s-why" class="step">
+    <div class="step-head"><span class="step-no">1</span><h2>왜 필요한가</h2></div>
+    <div class="cols">
+      <div class="prose">
+        <p class="lead">기상청은 매일 자외선지수를 예보합니다. 하지만 예보 숫자만으로는 “지금 내 상황에서 무엇을 해야 하는지”가 잘 보이지 않습니다.</p>
+        <ul class="why-list">
+          <li><b>같은 지수라도 노출은 다릅니다.</b> 활동 종류, 밖에 머무는 시간, 눈·물·모래 같은 주변 환경, 장소의 고도에 따라 실제로 받는 자외선이 달라집니다.</li>
+          <li><b>평소보다 이례적인 날은 따로 알기 어렵습니다.</b> 예보는 오늘의 세기만 알려 줄 뿐, 과거 같은 시기와 비교해 특이한지는 말해 주지 않습니다.</li>
+          <li><b>건강 정보와 떨어져 있습니다.</b> 자외선 관련 질환과 연령대별 진료 현황을 함께 볼 수 있는 곳이 드뭅니다.</li>
+        </ul>
+        <p>그래서 이 플랫폼은 <b>공공기관 예보·관측 자료</b>를 그대로 쓰고, 그 위에 <b>과거 관측 기반 이상 탐지</b>, <b>위치·활동 맞춤 안내</b>, <b>국제표준 SED 누적 노출량</b>, <b>질환·진료 현황</b>을 연결했습니다.</p>
+      </div>
+      <aside class="fact-panel" id="whyFacts" aria-live="polite"></aside>
+    </div>
+  </section>
+
+  <!-- 2. 자료 -->
+  <section id="s-data" class="step">
+    <div class="step-head"><span class="step-no">2</span><h2>어떤 자료를 쓰는가</h2></div>
+    <p class="lead">모든 자료는 공공기관 API에서 받습니다. 예전에 내려받은 CSV 파일은 쓰지 않았고, 인증키는 서버에만 두어 화면에는 드러나지 않습니다.</p>
+    <div class="data-stats" id="dataStats"></div>
+    <div class="cols">
+      <div>
+        <h3 class="fig-title">관측소별 연도별 자료 일수 <small>(자외선지수 유효 일수)</small></h3>
+        <div id="coverage" class="coverage"></div>
+      </div>
+      <div>
+        <h3 class="fig-title">연결한 공공데이터</h3>
+        <ul class="api-list" id="apiList"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. 모형 -->
+  <section id="s-model" class="step">
+    <div class="step-head"><span class="step-no">3</span><h2>이상 탐지 모형</h2></div>
+    <p class="lead">기상청이 이미 예보를 하므로 우리는 새 예측 모형을 만들지 않았습니다. 대신 <b>“이 날의 관측값이 같은 관측소의 과거 같은 시기와 비교해 이례적인가”</b>를 판정합니다.</p>
+    <ol class="flow">
+      <li><b>하루 값 만들기</b><span>10·11·12·13·14시 정각 관측. UV-A·UV-B는 평균, 자외선지수는 최댓값. 유효값 4개 미만이면 결측</span></li>
+      <li><b>과거 기준 모으기</b><span>같은 관측소의 1년 전, 2년 전 … 같은 날짜 ±15일. 대상 날짜와 그 이후 자료는 절대 넣지 않음</span></li>
+      <li><b>충분한지 확인</b><span>표본 30개 이상, 표본 7개 이상인 과거 연도 2개 이상. 부족하면 ±30일 시도, 그래도 부족하면 판정 보류</span></li>
+      <li><b>두 방법으로 판정</b><span>Z-score |Z| ≥ 2 (주 방법), IQR Q1−1.5×IQR ~ Q3+1.5×IQR 밖 (보조 방법)</span></li>
+      <li><b>결과 합치기</b><span>둘이 같으면 그 결과, 다르면 “방법 간 불일치”, 하나라도 계산 불가면 “판정 보류”</span></li>
+    </ol>
+
+    <div class="demo">
+      <div class="demo-controls">
+        <label>관측소 <select id="mStn"></select></label>
+        <label>항목 <select id="mVar">
+          <option value="UV-B">UV-B (홍반 자외선)</option>
+          <option value="UV-A">UV-A</option>
+          <option value="UVI">자외선지수</option>
+        </select></label>
+        <label>날짜 <input type="date" id="mDate"></label>
+        <div class="presets" id="presets" aria-label="사례 바로 보기"></div>
+      </div>
+      <div class="demo-body">
+        <figure class="hist-wrap">
+          <svg id="hist" viewBox="0 0 640 300" role="img" aria-labelledby="histCap"></svg>
+          <figcaption id="histCap">과거 같은 시기 관측값 분포와 이 날의 값</figcaption>
+          <div class="tip" id="histTip" hidden></div>
+        </figure>
+        <div class="verdict" id="verdict" aria-live="polite"></div>
+      </div>
+      <div class="dayweather" id="dayWeather"></div>
+    </div>
+
+    <div class="cols results">
+      <div>
+        <h3 class="fig-title">전체 판정 결과 <small>(2016~2026, 17개 관측소)</small></h3>
+        <div id="summaryBars"></div>
+      </div>
+      <div class="prose small">
+        <h3 class="fig-title">결과를 읽는 법</h3>
+        <p><b>이상 후보는 통계적으로 드문 값</b>이라는 뜻입니다. 건강 위험이 높다거나 측정이 틀렸다는 뜻이 아닙니다. 건강 위험은 기상청 자외선지수 단계로 따로 봅니다.</p>
+        <p id="parityNote"></p>
+        <p id="shiftNote">일부 관측소(예: 목포 UV-B 2026년)는 값 수준이 갑자기 바뀐 구간이 있어 이상 후보가 몰립니다. 장비·보정 변경 가능성이 있으나 확인하지 못해 결과를 그대로 공개합니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. 오늘 전국 -->
+  <section id="s-map" class="step">
+    <div class="step-head"><span class="step-no">4</span><h2>오늘 전국</h2></div>
+    <p class="lead">두 가지를 따로 봅니다. <b>절대 위험도</b>는 오늘 자외선이 얼마나 해로운 수준인지(기상청 단계), <b>평년 대비</b>는 과거 같은 시기 관측과 비교해 얼마나 이례적인지입니다.</p>
+    <div class="map-tools">
+      <div class="seg" role="radiogroup" aria-label="지도 기준">
+        <button type="button" role="radio" aria-checked="true" data-layer="abs">절대 위험도</button>
+        <button type="button" role="radio" aria-checked="false" data-layer="ano">평년 대비</button>
+      </div>
+      <span class="map-time" id="mapTime"></span>
+    </div>
+    <div class="map-grid">
+      <div id="map" aria-label="전국 자외선 지도"></div>
+      <div class="map-side">
+        <div class="legend" id="legend"></div>
+        <ol class="rank" id="rank"></ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. 위치·활동 -->
+  <section id="s-act" class="step">
+    <div class="step-head"><span class="step-no">5</span><h2>위치·활동 맞춤 안내</h2></div>
+    <p class="lead">고른 위치의 고도와 날씨, 하려는 활동에 맞춰 예방수칙을 고릅니다. 반사율이나 고도 보정값처럼 검증하지 않은 숫자는 계산에 넣지 않고 주의사항으로만 안내합니다.</p>
+    <div class="cols">
+      <div>
+        <h3 class="fig-title">무엇을 하나요?</h3>
+        <div class="chips" id="actChips" role="radiogroup" aria-label="활동"></div>
+        <h3 class="fig-title">주변 환경</h3>
+        <div class="chips" id="envChips" aria-label="주변 환경"></div>
+        <h3 class="fig-title">산에 가나요?</h3>
+        <form class="mnt" id="mntForm">
+          <label for="mntQ" class="sr">산 이름</label>
+          <input id="mntQ" type="search" placeholder="산 이름 (예: 설악산)" autocomplete="off">
+          <button type="submit">찾기</button>
+        </form>
+        <div id="mntList"></div>
+      </div>
+      <div class="guide" id="guide" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- 6. SED -->
+  <section id="s-sed" class="step">
+    <div class="step-head"><span class="step-no">6</span><h2>누적 노출량 SED</h2></div>
+    <p class="lead">자외선지수는 그 순간의 세기입니다. 밖에 머문 시간 동안 쌓이는 양은 국제표준 단위 <b>SED</b>(1 SED = 100 J/m²)로 셉니다. 계산식은 <b>SED = 자외선지수 × 노출 시간(분) ÷ 66.67</b>입니다.</p>
+    <div class="cols">
+      <div>
+        <div class="sed-controls">
+          <label>밖에 있는 시간 <select id="sedFrom"></select> ~ <select id="sedTo"></select></label>
+        </div>
+        <figure>
+          <svg id="sedChart" viewBox="0 0 640 280" role="img" aria-labelledby="sedCap"></svg>
+          <figcaption id="sedCap">시간에 따라 쌓이는 예상 누적 노출량 (SED)</figcaption>
+          <div class="tip" id="sedTip" hidden></div>
+        </figure>
+        <div id="sedResult" class="sed-result" aria-live="polite"></div>
+      </div>
+      <div>
+        <h3 class="fig-title">자외선지수별 1 SED까지 걸리는 시간</h3>
+        <table class="sed-table" id="sedTable"></table>
+        <p class="small">예: 자외선지수 8에서 30분 → 8 × 30 ÷ 66.67 ≈ 3.6 SED</p>
+      </div>
+    </div>
+    <p class="caveat">SED는 양을 재는 단위일 뿐, 특정 SED에 도달했다고 모든 사람에게 같은 피해가 생기거나 안전 한계를 넘었다는 뜻은 아닙니다. 이 값은 맑은 하늘·수평면 기준 <b>환경의 예상 노출량</b>이며, 구름·그늘·옷·몸의 방향·주변 반사에 따라 실제로 피부에 닿는 양은 달라집니다.</p>
+  </section>
+
+  <!-- 7. 건강 -->
+  <section id="s-health" class="step">
+    <div class="step-head"><span class="step-no">7</span><h2>건강영향과 진료 현황</h2></div>
+    <div class="cols flip">
+      <div class="prose">
+        <p class="lead">자외선은 피부와 눈에 영향을 줍니다. 오늘 단계에서 주의할 점과, 관련 질환으로 병원을 찾은 사람 수를 함께 봅니다.</p>
+        <div id="effects"></div>
+      </div>
+      <div>
+        <div class="chips" id="dzChips" role="radiogroup" aria-label="질환"></div>
+        <figure>
+          <svg id="ageChart" viewBox="0 0 640 320" role="img" aria-labelledby="ageCap"></svg>
+          <figcaption id="ageCap">연령대별 인구 10만 명당 진료인원</figcaption>
+          <div class="tip" id="ageTip" hidden></div>
+        </figure>
+        <p class="small" id="ageSrc"></p>
+      </div>
+    </div>
+    <p class="caveat">진료 통계는 실제 발생률과 같지 않으며, 자외선 관측자료와 진료 현황을 나란히 보여 준다고 자외선이 질환을 일으켰다는 뜻은 아닙니다. 이 서비스는 진단이나 개인별 발병 위험 예측을 하지 않습니다.</p>
+  </section>
+
+  <!-- 8. 근거와 한계 -->
+  <section id="s-limits" class="step">
+    <div class="step-head"><span class="step-no">8</span><h2>근거와 한계</h2></div>
+    <div class="cols three">
+      <div class="prose small">
+        <h3 class="fig-title">지킨 원칙</h3>
+        <ul>
+          <li>통계적 이상과 건강 위험을 따로 표시</li>
+          <li>대상 날짜 이후 자료를 기준에 쓰지 않음</li>
+          <li>표본이 부족하면 판정하지 않고 보류</li>
+          <li>검증하지 않은 고도·반사 보정값은 계산에 쓰지 않음</li>
+          <li>자체 SED 위험 기준을 만들지 않음</li>
+          <li>진료 통계로 인과관계를 주장하지 않음</li>
+        </ul>
+      </div>
+      <div class="prose small">
+        <h3 class="fig-title">알려진 한계</h3>
+        <ul>
+          <li>자외선 관측소가 없는 세종·경기·경남은 가까운 대전·서울·부산 관측소로 비교</li>
+          <li>강원은 강릉 관측소(2026-09-11부터 북강릉으로 이전)</li>
+          <li>일부 관측소의 값 수준 변화는 원인을 확인하지 못함</li>
+          <li>예보는 3시간 간격이라 SED 계산도 3시간 해상도</li>
+        </ul>
+      </div>
+      <div class="prose small">
+        <h3 class="fig-title">근거 자료</h3>
+        <ul class="refs">
+          <li>WHO 외, Global Solar UV Index: A Practical Guide (2002)</li>
+          <li>CIE 표준 홍반량(SED) 정의, 1 SED = 100 J/m²</li>
+          <li>기상청 자외선지수 단계·대응요령</li>
+          <li>건강보험심사평가원 질병정보서비스, 행정안전부 주민등록 인구</li>
+        </ul>
+      </div>
+    </div>
+    <footer class="foot">
+      <p>가천대학교 의료산업경영학과 P-실무프로젝트 1팀 · UV Health Guide</p>
+      <p class="small">이 화면의 모든 숫자는 공공기관 API에서 받은 실제 자료입니다. <a href="/">버전 1 화면 보기</a></p>
+    </footer>
+  </section>
+</main>
+
+<div class="net-badge" id="netBadge" role="status" hidden></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="../content.js?v=20261212a"></script>
+<script src="app.js?v=20261212a"></script>
+</body>
+</html>

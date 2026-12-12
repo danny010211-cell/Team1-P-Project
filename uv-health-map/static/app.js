@@ -34,9 +34,18 @@ const signed = (v, d = 1) => (v == null ? "–" : (v > 0 ? "+" : v < 0 ? "−" :
 
 // ------------------------------------------------------------------ 지도
 const map = L.map("map", { zoomControl: true, minZoom: 6, maxZoom: 16 }).setView([36.2, 127.8], 7);
-L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+const osmLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', className: "base-tiles",
 }).addTo(map);
+// 배경지도: 기본(OSM) + 디지털트윈국토(브이월드). 브이월드 타일은 서버(/api/tiles)가 인증키를 붙여 대신 받아 옴
+(function addBaseMaps() {
+  const vw = (layer) => L.tileLayer(`/api/tiles/${layer}/{z}/{y}/{x}`, {
+    minZoom: 6, maxZoom: 19, attribution: "디지털트윈국토(브이월드)",
+  });
+  const hybrid = L.layerGroup([vw("Satellite"), vw("Hybrid")]);
+  L.control.layers({ "기본 지도": osmLayer, "디지털트윈국토 지도": vw("Base"), "디지털트윈국토 흰색": vw("white"), "위성 사진": hybrid },
+    null, { position: "bottomright", collapsed: true }).addTo(map);
+})();
 const regionLayer = L.layerGroup().addTo(map);
 const dermLayer = L.layerGroup().addTo(map);
 let hereMarker = null;
@@ -151,6 +160,7 @@ async function selectPoint(lat, lon, areaNo) {
   renderActivity();
   renderHealth();
   followObsStation();
+  loadExtras(lat, lon);
 
   $("#wxBox").innerHTML = '<span class="loading">날씨 확인 중…</span>';
   // 고도: 지도에서 고른 지점의 고도를 자동으로 가져와 ② 탭 고도에 넣음
@@ -181,6 +191,7 @@ function renderPlace() {
   $("#placeSub").innerHTML = `${day}(${s.targetDay.slice(5).replace("-", "/")}) 기준 · 자외선 발표 ${s.uv.issued.slice(5, 13).replace("T", " ").replace("-", "/")}시` +
     (s.fallbackFrom ? `<br><span class="badge">기상청 결측 → 인접 ${esc(s.fallbackFrom)} 자료로 대체</span>` : "") +
     (s.kmaRegion && !s.fallbackFrom ? `<br><span class="badge">자외선지수: 기상청 ${esc(s.kmaRegion)} 발표값</span>` : "");
+  if (state.address?.text) $("#placeSub").innerHTML += `<div class="place-addr">📍 ${esc(state.address.text)} <small>(디지털트윈국토)</small></div>`;
   const w = state.weather;
   $("#wxBox").innerHTML = w
     ? `<b>${w.tmpMax != null ? Math.round(w.tmpMax) + "°" : "-"}</b> / ${w.tmpMin != null ? Math.round(w.tmpMin) + "°" : "-"}<br>${esc(w.sky)}${w.pty && w.pty !== "없음" ? " · " + esc(w.pty) : ""}`
@@ -346,6 +357,7 @@ async function searchMountain() {
       const m = r.items[+b.dataset.i];
       setAltitude(m.height, { kind: "mountain", name: m.name.replace("_", " "), height: m.height });
       box.innerHTML = "";
+      loadMtWx(m);
     }));
   } catch (e) {
     box.innerHTML = `<p class="err-msg">산 정보를 불러오지 못했습니다 (${esc(e.message)}).</p>`;
@@ -354,6 +366,7 @@ async function searchMountain() {
 
 function setActivity(id) {
   state.activity = id;
+  renderFire();
   const a = ACTIVITIES.find((x) => x.id === id);
   document.querySelectorAll("#actChips button").forEach((b) => b.classList.toggle("on", b.dataset.id === id));
   $("#hStart").value = a.hours[0];
@@ -884,7 +897,108 @@ function renderObs(r) {
   if (r.liveNote) html += `<p class="err-msg">${esc(r.liveNote)}</p>`;
   html += `<details class="more"><summary>기준 기간 보기</summary><p class="src">${esc(r.baseline_period)}</p></details>
     <p class="src">하루 값: 10·11·12·13·14시 정각 관측 ${r.uv_variable === "UVI" ? "중 최댓값" : "평균"} (유효 4개 미만이면 결측). 출처: 기상청 API허브 자외선 관측(kma_sfctm_uv).</p>`;
-  $("#obsResult").innerHTML = html;
+  $("#obsResult").innerHTML = html + '<div class="obs-wx" id="obsWx"><div class="loading">그날 지상관측 날씨 불러오는 중…</div></div>';
+  loadObsWeather(r.station_id, r.date);
+}
+
+// 관측 이상 판정을 해석할 때 필요한 그날 날씨 (구름·일조·강수·적설) — 기상청 지상(ASOS) 일자료·시간자료
+async function loadObsWeather(station, date) {
+  const my = obs.seq;
+  let w;
+  try {
+    w = await api(`/api/obs/weather?station=${encodeURIComponent(station)}&date=${date}`);
+  } catch (e) {
+    if (my === obs.seq && $("#obsWx")) $("#obsWx").innerHTML = `<p class="src">그날 지상관측 날씨: ${esc(e.message.replace(/^[A-Z_0-9]+: /, ""))}</p>`;
+    return;
+  }
+  if (my !== obs.seq || !$("#obsWx")) return;
+  const f = (v, d = 1, u = "") => (v == null ? "–" : `${(+v).toFixed(d)}${u}`);
+  const ratio = w.possibleSunshine ? Math.round((w.sunshineHours / w.possibleSunshine) * 100) : null;
+  $("#obsWx").innerHTML = `
+    <h4>그날 날씨 <small>(${esc(w.stationName)} 지상관측소${w.substitute ? " · 같은 번호 관측소가 없어 가장 가까운 곳" : ""})</small></h4>
+    <div class="obs-grid">
+      <div>일조시간<b>${f(w.sunshineHours)}시간${ratio != null ? ` (${ratio}%)` : ""}</b></div>
+      <div>평균 운량<b>${f(w.cloudAvg)} / 10</b></div>
+      <div>강수량<b>${f(w.rain, 1, "mm")}</b></div>
+      <div>적설<b>${w.snowDepth == null ? "없음" : f(w.snowDepth, 1, "cm")}</b></div>
+      <div>합계 일사량<b>${f(w.solarMJ, 2, " MJ/m²")}</b></div>
+    </div>
+    ${w.hours.length ? `<div class="wx-hours">${w.hours.map((h) => `<div>${h.time}<b>${h.cloud == null ? "–" : h.cloud}</b>운량</div>`).join("")}</div>` : ""}
+    <p class="src">구름이 많거나 비·눈이 온 날은 자외선이 평소보다 낮게, 맑은 날이나 눈이 쌓인 날은 높게 관측될 수 있습니다. 출처: ${esc(w.source)}</p>`;
+}
+
+// ------------------------------------------------------------------ 추가 연동: 주소·해의 시각·중기예보·산악기상·산불
+async function loadExtras(lat, lon) {
+  const areaNo = state.selected?.region?.areaNo;
+  state.address = null;
+  api(`/api/address?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`)
+    .then((a) => { if (state.point?.lat === lat && state.point?.lon === lon) { state.address = a; renderPlace(); } })
+    .catch(() => {});
+  $("#sunCard").innerHTML = '<h3>오늘 해의 시각</h3><div class="loading">불러오는 중…</div>';
+  api(`/api/sun?lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`).then(renderSun)
+    .catch((e) => { $("#sunCard").innerHTML = `<h3>오늘 해의 시각</h3><p class="err-msg">${esc(e.message)}</p>`; });
+  if (areaNo && areaNo !== state.midArea) {
+    state.midArea = areaNo;
+    $("#midCard").innerHTML = '<h3>5~10일 뒤 날씨 전망</h3><div class="loading">불러오는 중…</div>';
+    api(`/api/midterm?areaNo=${areaNo}`).then((m) => { if (state.midArea === areaNo) renderMid(m); })
+      .catch((e) => { $("#midCard").innerHTML = `<h3>5~10일 뒤 날씨 전망</h3><p class="err-msg">${esc(e.message)}</p>`; });
+  }
+  renderFire();
+}
+
+function renderSun(s) {
+  $("#sunCard").innerHTML = `<h3>오늘 해의 시각</h3>
+    <div class="sun-row">
+      <div>일출<b>${s.sunrise || "–"}</b></div>
+      <div class="peak">남중<b>${s.transit || "–"}</b></div>
+      <div>일몰<b>${s.sunset || "–"}</b></div>
+    </div>
+    <p class="src">해가 가장 높이 뜨는 <b>남중 시각</b> 앞뒤로 자외선이 가장 강합니다. 위 시간대별 예보와 함께 보세요. 출처: ${esc(s.source)}</p>`;
+}
+
+function renderMid(m) {
+  const wd = "일월화수목금토";
+  const icon = (t) => (!t ? "" : t.includes("비") || t.includes("눈") || t.includes("소나기") ? "🌧" : t.includes("흐림") ? "☁️" : t.includes("구름") ? "⛅" : "☀️");
+  $("#midCard").innerHTML = `<h3>5~10일 뒤 날씨 전망</h3>
+    <div class="mid-list">${m.days.map((d) => {
+      const day = wd[new Date(d.date + "T00:00:00Z").getUTCDay()];
+      return `<div class="${d.holiday || day === "일" ? "hol" : ""}" title="${esc(d.holiday || "")}">
+        <b>${d.date.slice(5).replace("-", "/")}(${day})</b>${icon(d.wfPm || d.wfAm)} ${esc(d.wfPm || d.wfAm || "")}<br>
+        ${d.taMin ?? "–"}° / ${d.taMax ?? "–"}°<br>비 ${Math.max(d.rnAm ?? 0, d.rnPm ?? 0)}%${d.holiday ? `<br><small>${esc(d.holiday)}</small>` : ""}</div>`;
+    }).join("")}</div>
+    <p class="src">맑은 날이 이어지는 주말·공휴일 야외활동은 자외선 대비를 미리 계획하세요. 기온 기준: ${esc(m.tempPoint)} · ${m.issued.replace("T", " ")} 발표. 출처: ${esc(m.source)}</p>`;
+}
+
+async function loadMtWx(m) {
+  const box = $("#mntWx");
+  box.innerHTML = '<div class="loading">산악기상 관측 확인 중…</div>';
+  try {
+    const r = await api(`/api/mtweather?q=${encodeURIComponent(m.name)}&addr=${encodeURIComponent(m.addr || "")}`);
+    if (!r.items.length) { box.innerHTML = '<p class="src">이 산 근처의 산림청 산악기상 관측소를 찾지 못했습니다.</p>'; return; }
+    box.innerHTML = `<h4>산 현재 날씨 <small>(${r.match === "name" ? "같은 산 관측소" : "같은 시·군의 산악 관측소"} · ${esc(r.tm)} 관측)</small></h4>
+      <div class="mtwx">${r.items.slice(0, 3).map((x) => `<div><b>${esc(x.name)}</b> ${x.ta ?? "–"}°C · 습도 ${x.hm ?? "–"}% · 바람 ${esc(x.wd || "")} ${x.ws ?? "–"}m/s</div>`).join("")}</div>
+      <p class="src">산 위는 바람이 강하고 기온이 낮아 햇볕이 약하게 느껴지지만 자외선은 줄지 않습니다. 출처: ${esc(r.source)}</p>`;
+  } catch (e) {
+    box.innerHTML = `<p class="err-msg">산악기상 정보를 불러오지 못했습니다 (${esc(e.message)}).</p>`;
+  }
+}
+
+async function renderFire() {
+  const card = $("#fireCard");
+  const areaNo = state.selected?.region?.areaNo;
+  if (state.activity !== "hiking" || !areaNo) { card.hidden = true; return; }
+  card.hidden = false;
+  card.innerHTML = '<h4>산행 안전: 최근 1년 산불 발생</h4><div class="loading">불러오는 중…</div>';
+  try {
+    const f = await api(`/api/fires?areaNo=${areaNo}`);
+    if (state.activity !== "hiking" || state.selected?.region?.areaNo !== areaNo) return;
+    card.innerHTML = `<h4>산행 안전: 최근 1년 산불 발생 (${esc(f.region)})</h4>
+      <p>${esc(f.from)} 이후 <b>${f.count}건</b> (피해 면적 ${f.area}ha) · 전국 ${f.nationCount}건</p>
+      ${f.recent.length ? `<ul class="fire-list">${f.recent.map((x) => `<li>${x.date} ${esc(x.gungu)} — ${esc(x.cause || "원인 미상")}</li>`).join("")}</ul>` : ""}
+      <p class="src">산에서는 화기 사용·흡연이 금지됩니다. 출처: ${esc(f.source)}</p>`;
+  } catch (e) {
+    card.innerHTML = `<h4>산행 안전: 산불 발생</h4><p class="err-msg">${esc(e.message)}</p>`;
+  }
 }
 
 // ------------------------------------------------------------------ 탭
