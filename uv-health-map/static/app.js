@@ -354,12 +354,12 @@ function renderEnv() {
 
   const a = s.anomaly;
   if (!a) {
-    $("#anoCard").innerHTML = `<div class="lbl">② 평소와 비교</div><div class="sub">비교할 관측 자료 없음</div>`;
+    $("#anoCard").innerHTML = `<div class="lbl">② 예년 같은 시기와 비교</div><div class="sub">비교할 관측 자료 없음</div>`;
     $("#anoDetail").innerHTML = "";
   } else if (a.final === "undetermined") {
     $("#anoCard").innerHTML = `
       <span class="bar" style="background:${OBS_TONE.undetermined}"></span>
-      <div class="lbl">② 평소와 비교</div>
+      <div class="lbl">② 예년 같은 시기와 비교</div>
       <div class="big plain" style="color:#6b737c">${PLAIN.undetermined.word}</div>
       <div class="sub">${esc(a.reason)}</div>`;
     $("#anoDetail").innerHTML = `<p class="ano-say">${PLAIN.undetermined.emoji} 비교할 과거 자료가 부족해 판단을 미뤘어요. <small>${esc(a.reason)}</small></p>
@@ -372,7 +372,7 @@ function renderEnv() {
     const md = (iso) => `${+iso.slice(5, 7)}월 ${+iso.slice(8, 10)}일`;
     $("#anoCard").innerHTML = `
       <span class="bar" style="background:${tone}"></span>
-      <div class="lbl">② 평소와 비교 <span class="badge ok">실측 기준</span></div>
+      <div class="lbl">② 예년 같은 시기와 비교 <span class="badge ok">실측 기준</span></div>
       <div class="big plain" style="color:${plainTone(a.final)}">${pl.word}</div>
       <div class="sub">오늘 예보 <b>${v}</b> · 지난 ${n.years}년 같은 시기 평균 <b>${n.mean}</b> (${signed(a.diff)})</div>`;
     $("#anoDetail").innerHTML = `
@@ -381,7 +381,7 @@ function renderEnv() {
         ${a.final === "normal" || a.final === "discordant" ? "" : `과거 ${n.n}일 중 <b>${a.final === "high" ? Math.max(1, 100 - below) : Math.max(1, below)}%</b>만 이보다 ${a.final === "high" ? "높았어요" : "낮았어요"}.`}</p>
       ${normalGauge({ value: v, mean: n.mean, q1: n.q1, q3: n.q3, lower: n.lower, upper: n.upper, d: 1 })}
       <ul class="ano-facts">
-        <li><b>평소 범위</b>를 벗어나면 "이례적"이라고 봐요. 범위 안이면 평소와 비슷한 날이에요.</li>
+        <li>지난 몇 년 같은 시기의 <b>정상 범위</b>를 벗어나면 "이례적"이라고 봐요. 범위 안이면 예년 수준인 날이에요.</li>
         <li>${a.final === "discordant" ? "두 가지 통계 방법의 결론이 서로 달라 한쪽으로 판단하지 않았어요." : "두 가지 통계 방법(Z-score, IQR)이 같은 결론을 낼 때만 '높음·낮음'으로 판단해요."}</li>
         <li>이 결과는 <b>평소와 다른지</b>만 알려줘요. 건강에 얼마나 해로운지는 ① 절대 위험도를 보세요.</li>
       </ul>
@@ -405,9 +405,9 @@ function renderEnv() {
 // 이상 탐지 결과를 일반 사용자 말로
 const plainTone = (k) => (k === "normal" ? "#2e7d4f" : k === "undetermined" ? "#6b737c" : OBS_TONE[k]);
 const PLAIN = {
-  normal: { word: "평소와 비슷해요", short: "비슷", emoji: "🙂" },
-  high: { word: "평소보다 꽤 높아요", short: "높음", emoji: "🔺" },
-  low: { word: "평소보다 꽤 낮아요", short: "낮음", emoji: "🔻" },
+  normal: { word: "예년 수준이에요", short: "예년 수준", emoji: "🙂" },
+  high: { word: "예년보다 이례적으로 높아요", short: "높음", emoji: "🔺" },
+  low: { word: "예년보다 이례적으로 낮아요", short: "낮음", emoji: "🔻" },
   discordant: { word: "판단이 엇갈려요", short: "애매", emoji: "🤔" },
   undetermined: { word: "아직 판단할 수 없어요", short: "보류", emoji: "⏸️" },
 };

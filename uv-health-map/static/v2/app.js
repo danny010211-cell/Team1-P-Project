@@ -297,16 +297,16 @@ function renderSummaryBars(s) {
 // ------------------------------------------------------------------ 3. 모형 시연
 const PRESETS = [
   { label: "평소보다 높았던 날", stn: "108", v: "UV-B", d: "2024-01-25" },
-  { label: "평소와 비슷했던 날", stn: "108", v: "UV-B", d: "2025-07-01" },
+  { label: "예년 수준이었던 날", stn: "108", v: "UV-B", d: "2025-07-01" },
   { label: "평소보다 낮았던 날", stn: "133", v: "UV-B", d: "2026-05-28" },
   { label: "판단이 엇갈린 날", stn: "159", v: "UV-B", d: "2025-07-01" },
   { label: "자료가 부족한 날", stn: "104", v: "UV-B", d: "2026-11-01" },
   { label: "값 수준이 바뀐 관측소(목포)", stn: "165", v: "UV-B", d: "2026-02-02" },
 ];
 const PLAIN = {
-  normal: { word: "평소와 비슷해요", emoji: "🙂", color: "#2E7D4F" },
-  high: { word: "평소보다 꽤 높아요", emoji: "🔺", color: "#C0392B" },
-  low: { word: "평소보다 꽤 낮아요", emoji: "🔻", color: "#2F6BB0" },
+  normal: { word: "예년 수준이에요", emoji: "🙂", color: "#2E7D4F" },
+  high: { word: "예년보다 이례적으로 높아요", emoji: "🔺", color: "#C0392B" },
+  low: { word: "예년보다 이례적으로 낮아요", emoji: "🔻", color: "#2F6BB0" },
   discordant: { word: "판단이 엇갈려요", emoji: "🤔", color: "#B8701A" },
   undetermined: { word: "아직 판단할 수 없어요", emoji: "⏸️", color: "#5D5A78" },
 };
