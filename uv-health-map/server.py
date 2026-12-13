@@ -97,6 +97,7 @@ DISEASES = {
 OBS_STATIONS = uv_obs.load_stations()
 OBS = uv_obs.ObsStore.from_csv(stations=OBS_STATIONS) if os.path.exists(uv_obs.DAILY_CSV) else uv_obs.ObsStore(stations=OBS_STATIONS)
 OBS_LOCK = threading.Lock()
+OBS_STORED_LAST = OBS.last_date()  # 저장된 자료(CSV)의 마지막 날짜. 실시간 보충은 이 날짜 이후만 대상
 
 # ---------------------------------------------------------------- 공통 유틸
 _cache = {}
@@ -369,7 +370,9 @@ def ensure_obs_day(iso):
     fail = _live_fail.get(iso)
     if fail and time.time() - fail[0] < LIVE_RETRY_SEC:
         raise ApiError("KMA_OBS", f"{fail[1]} — 잠시 후 다시 시도해 주세요")
-    last = OBS.last_date()
+    # 기준은 저장된 자료의 끝 날짜. 보충으로 늘어난 '가장 최근 날짜'를 기준으로 쓰면
+    # 더 늦은 날짜를 먼저 받은 뒤 그 앞의 빈 날짜를 다시 받지 못한다(12-12 보충 후 12-10·11 공백).
+    last = OBS_STORED_LAST
     now = now_kst()
     today = now.strftime("%Y-%m-%d")
     if last and iso <= last:
