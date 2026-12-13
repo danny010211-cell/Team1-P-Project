@@ -110,6 +110,7 @@ async function selectRegion(areaNo, point, keepMountain = false) {
   renderGuide();
   renderSed();
   renderEffects();
+  loadRegionChart();
   // 위치 부가정보 (실패해도 나머지에 영향 없음)
   api(`/api/address?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`).then((a) => {
     $("#heroAddr").textContent = a.text ? `${a.text}` : "";
@@ -237,9 +238,16 @@ async function loadDataCheck() {
     const s = await api("/api/safemap/status");
     const uv = s.uv || {};
     const when = uv.latest ? `${uv.latest.slice(0, 4)}년 ${+uv.latest.slice(4, 6)}월 ${+uv.latest.slice(6, 8)}일 ${uv.latest.slice(8, 10)}시` : "확인 불가";
-    box.innerHTML = `<b>자료 상태 점검:</b> 행정안전부 생활안전지도 자외선지수의 가장 최근 발표는 ${esc(when)}${uv.ageDays != null ? `(약 ${Math.round(uv.ageDays)}일 전)` : ""}${uv.usable ? "입니다." : "로 멈춰 있어, 화면의 자외선 판단에는 매일 발표되는 기상청 자료를 씁니다."} 생활안전지도 단기예보는 ${s.forecast?.hasDate ? "날짜가 있습니다." : "날짜 정보가 없어 쓰지 않습니다."}`;
+    const row = (name, used, when, why) => `<li><div class="st-top"><b>${esc(name)}</b><span class="st-tag ${used ? "use" : "skip"}">${used ? "사용 중" : "판단에 안 씀"}</span><span class="st-when">${when}</span></div><span>${why}</span></li>`;
+    const iss = state.region?.uv?.issued;
+    box.innerHTML = `<h3 class="fig-title">자료 상태 점검 <small>같은 자외선 정보를 주는 기관 자료 비교</small></h3>
+      <ul class="st-list">
+        ${row("기상청 생활기상지수", true, iss ? `${esc(iss.slice(0, 10))} ${esc(iss.slice(11, 13))}시 발표` : "매일 발표", "최신 자료라 화면의 자외선지수로 씁니다.")}
+        ${row("생활안전지도 자외선지수", !!uv.usable, `${esc(when)} 발표${uv.ageDays != null ? ` · 약 ${Math.round(uv.ageDays)}일 전` : ""}`, uv.usable ? "최신 자료입니다." : "업데이트가 멈춰 오래된 자료라 판단에 쓰지 않습니다.")}
+        ${row("생활안전지도 단기예보", !!s.forecast?.hasDate, s.forecast?.ok ? `시·군·구 ${s.forecast.count}곳 응답` : "응답 없음", s.forecast?.hasDate ? "날짜가 있습니다." : "언제 자료인지 날짜가 없어 쓰지 않습니다.")}
+      </ul>`;
   } catch (e) {
-    box.textContent = `자료 상태 점검: 생활안전지도 응답 없음 (${e.message})`;
+    box.innerHTML = `<h3 class="fig-title">자료 상태 점검</h3><p class="small">생활안전지도 응답 없음 (${esc(e.message)})</p>`;
   }
 }
 async function loadDataSection() {
@@ -288,15 +296,22 @@ function renderSummaryBars(s) {
 
 // ------------------------------------------------------------------ 3. 모형 시연
 const PRESETS = [
-  { label: "높은 이상 후보", stn: "108", v: "UV-B", d: "2024-01-25" },
-  { label: "정상", stn: "108", v: "UV-B", d: "2025-07-01" },
-  { label: "낮은 이상 후보", stn: "133", v: "UV-B", d: "2026-05-28" },
-  { label: "방법 간 불일치", stn: "159", v: "UV-B", d: "2025-07-01" },
-  { label: "판정 보류", stn: "104", v: "UV-B", d: "2026-11-01" },
+  { label: "평소보다 높았던 날", stn: "108", v: "UV-B", d: "2024-01-25" },
+  { label: "평소와 비슷했던 날", stn: "108", v: "UV-B", d: "2025-07-01" },
+  { label: "평소보다 낮았던 날", stn: "133", v: "UV-B", d: "2026-05-28" },
+  { label: "판단이 엇갈린 날", stn: "159", v: "UV-B", d: "2025-07-01" },
+  { label: "자료가 부족한 날", stn: "104", v: "UV-B", d: "2026-11-01" },
   { label: "값 수준이 바뀐 관측소(목포)", stn: "165", v: "UV-B", d: "2026-02-02" },
 ];
+const PLAIN = {
+  normal: { word: "평소와 비슷해요", emoji: "🙂", color: "#2E7D4F" },
+  high: { word: "평소보다 꽤 높아요", emoji: "🔺", color: "#C0392B" },
+  low: { word: "평소보다 꽤 낮아요", emoji: "🔻", color: "#2F6BB0" },
+  discordant: { word: "판단이 엇갈려요", emoji: "🤔", color: "#B8701A" },
+  undetermined: { word: "아직 판단할 수 없어요", emoji: "⏸️", color: "#5D5A78" },
+};
 function initModel() {
-  $("#presets").innerHTML = PRESETS.map((p, i) => `<button type="button" data-i="${i}">${esc(p.label)}</button>`).join("");
+  $("#presets").innerHTML = '<span class="small">예시 날짜 바로 보기:</span>' + PRESETS.map((p, i) => `<button type="button" data-i="${i}">${esc(p.label)}</button>`).join("");
   $$("#presets button").forEach((b) => b.addEventListener("click", () => runPreset(+b.dataset.i)));
   ["#mStn", "#mVar", "#mDate"].forEach((s) => $(s).addEventListener("change", loadModel));
   $("#mDate").min = "2016-01-01";
@@ -321,19 +336,25 @@ async function loadModel() {
   catch (e) { if (my === modelSeq) $("#verdict").innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
   if (my !== modelSeq) return;
   drawHist(r);
-  const k = r.final_result, digits = v === "UVI" ? 1 : 3;
+  const k = r.final_result, digits = v === "UVI" ? 1 : 3, pl = PLAIN[k];
+  const varName = { "UV-B": "UV-B(피부를 태우는 자외선)", "UV-A": "UV-A(피부 깊이 들어가는 자외선)", UVI: "자외선지수" }[v] || r.label;
+  const day = `${r.date.slice(0, 4)}년 ${+r.date.slice(5, 7)}월 ${+r.date.slice(8, 10)}일`;
+  const smp = r.samples || [];
+  const lower = r.observed_value == null ? null : smp.filter((x) => x < r.observed_value).length;
   $("#verdict").innerHTML = `
-    <span class="tag ${k}" style="background:${TONE[k]}">${FINAL[k]}</span>
-    <p class="val">${r.observed_value == null ? "–" : fmt(r.observed_value, digits)} <small>${esc(r.unit)}</small></p>
-    <p class="small">${esc(r.station_name)} · ${r.date} · ${esc(r.label)}</p>
-    ${r.historical_mean != null ? `<dl>
+    <p class="plain-word" style="color:${pl.color}">${pl.emoji} ${pl.word}</p>
+    <p class="plain-say">${esc(day)} <b>${esc(r.station_name)}</b> 관측소의 ${esc(varName)}는
+      ${r.observed_value == null ? "관측값이 없습니다." : `<b>${fmt(r.observed_value, digits)}</b> <small>${esc(r.unit)}</small>였어요.`}</p>
+    ${smp.length && lower != null ? `<p class="plain-say">같은 곳 과거 같은 시기 <b>${smp.length}일</b> 중 이보다 낮았던 날은 <b>${lower}일</b>(${Math.round((lower / smp.length) * 100)}%)이에요.
+      ${k === "normal" ? "보라색 평소 범위 안이라 흔한 값이에요." : k === "high" || k === "low" ? `평소 범위를 벗어나 드문 값이에요.` : ""}</p>` : ""}
+    <p class="why">${esc(r.undetermined_reason || (k === "discordant" ? "두 가지 통계 방법의 결론이 서로 달라 한쪽으로 판단하지 않았어요." : "평소와 다른지만 알려 줘요. 건강 위험이나 측정 오류를 뜻하지는 않아요. 건강 위험은 기상청 자외선지수 단계로 봐요."))}</p>
+    ${r.historical_mean != null ? `<details class="more-stat"><summary>통계 수치 보기 (판정: ${FINAL[k]})</summary><dl>
       <dt>과거 평균</dt><dd>${fmt(r.historical_mean, digits)}</dd>
       <dt>표본 표준편차</dt><dd>${fmt(r.historical_std, digits)}</dd>
       <dt>Z-score</dt><dd>${r.z_score == null ? "–" : fmt(r.z_score, 2)} → ${FINAL[r.z_score_result] === "정상" ? "정상 범위" : FINAL[r.z_score_result]}</dd>
       <dt>IQR 정상 범위</dt><dd>${fmt(r.iqr_lower_bound, digits)} ~ ${fmt(r.iqr_upper_bound, digits)} → ${FINAL[r.iqr_result] === "정상" ? "정상 범위" : FINAL[r.iqr_result]}</dd>
       <dt>비교 표본</dt><dd>${r.sample_count}개 · 과거 ${r.historical_year_count}개 연도 · ±${r.baseline_window_days}일</dd>
-    </dl>` : ""}
-    <p class="why">${esc(r.undetermined_reason || (k === "normal" ? "과거 같은 시기의 일반적인 범위 안에 있습니다." : "통계적으로 드문 값이라는 뜻이며, 건강 위험이나 측정 오류를 뜻하지는 않습니다."))}</p>`;
+    </dl></details>` : ""}`;
   if (r.observed_value != null) loadDayWeather(stn, d, my);
 }
 async function loadDayWeather(stn, d, my) {
@@ -368,7 +389,7 @@ function drawHist(r) {
   // IQR 정상 범위 띠
   if (r.iqr_lower_bound != null) {
     el("rect", { x: x(Math.max(a, r.iqr_lower_bound)), y: T, width: Math.max(0, x(Math.min(b, r.iqr_upper_bound)) - x(Math.max(a, r.iqr_lower_bound))), height: H - B - T, fill: "#E6E2FB" }, svg);
-    txt(svg, x(Math.max(a, r.iqr_lower_bound)) + 6, T + 14, "IQR 정상 범위", { style: "font-size:12px;fill:#4B35C9" });
+    txt(svg, x(Math.max(a, r.iqr_lower_bound)) + 6, T + 14, "평소 범위", { style: "font-size:13px;font-weight:700;fill:#4B35C9" });
   }
   // 막대 (2px 간격)
   bins.forEach((c, i) => {
@@ -400,7 +421,7 @@ function drawHist(r) {
     const left = x(obs) > W * 0.7;
     txt(svg, x(obs) + (left ? -8 : 8), T + 2, `이 날 ${fmt(obs, r.uv_variable === "UVI" ? 1 : 3)}`, { "text-anchor": left ? "end" : "start", style: `font-size:14px;font-weight:700;fill:${col}` });
   }
-  $("#histCap").textContent = `회색 막대: 과거 같은 시기 관측값 ${s.length}일의 분포 · 보라 띠: IQR 정상 범위 · 점선: 평균 ±2 표준편차 · 굵은 선: 이 날의 값`;
+  $("#histCap").textContent = `회색 막대: 과거 같은 시기 ${s.length}일 동안 관측된 값 (막대가 높을수록 그런 날이 많았음) · 보라 띠: 평소 범위(IQR) · 점선: 평균과 ±2 표준편차 · 굵은 선: 이 날의 값`;
 }
 
 // ------------------------------------------------------------------ 4. 오늘 전국 지도
@@ -501,9 +522,13 @@ const ACTS = [
   { id: "kids", name: "어린이·보호자", tips: ["놀이터·운동장의 그늘 시설 이용", "어린이는 모자·긴소매를 먼저, 차단제는 보조로", "어린 시절 일광화상을 특히 피하기"] },
 ];
 const ENVS = [
-  { id: "snow", name: "눈 위", note: "WHO 가이드: 새로 내린 눈은 자외선을 최대 80%까지 반사합니다. 선글라스(고글)가 꼭 필요합니다." },
-  { id: "water", name: "물가·바다", note: "WHO 가이드: 바다 거품은 약 25% 반사합니다. 물속에 있어도 자외선은 닿습니다." },
-  { id: "sand", name: "모래", note: "WHO 가이드: 마른 해변 모래는 약 15% 반사합니다. 그늘에서도 반사광에 노출됩니다." },
+  { id: "snow", name: "❄️ 눈 위", refl: true, note: "WHO 가이드: 새로 내린 눈은 자외선을 최대 80%까지 반사합니다. 선글라스(고글)가 꼭 필요합니다." },
+  { id: "water", name: "🌊 물가·바다", refl: true, note: "WHO 가이드: 바다 거품은 약 25% 반사합니다. 물속에 있어도 자외선은 닿습니다." },
+  { id: "sand", name: "🏖️ 모래", refl: true, note: "WHO 가이드: 마른 해변 모래는 약 15% 반사합니다. 그늘에서도 반사광에 노출됩니다." },
+  ...["pave", "swim", "glass", "cloud"].map((id) => {
+    const b = (window.UV_BOOSTERS || []).find((x) => x.id === id) || { icon: "", name: id, note: "" };
+    return { id, name: `${b.icon} ${b.name.replace(" (콘크리트 등)", "").replace(" (수영 중)", "")}`, note: b.note };
+  }),
 ];
 function initAct() {
   $("#actChips").innerHTML = ACTS.map((a) => `<button type="button" role="radio" aria-checked="${a.id === state.activity}" data-id="${a.id}">${esc(a.name)}</button>`).join("");
@@ -513,6 +538,10 @@ function initAct() {
     renderGuide();
   }));
   $("#envChips").innerHTML = ENVS.map((e) => `<button type="button" aria-pressed="false" data-id="${e.id}">${esc(e.name)}</button>`).join("");
+  const B = window.UV_BOOSTERS || [];
+  $("#envMore").innerHTML = `<summary>자외선이 강해지는 그 밖의 요인</summary><ul>${B.filter((b) => b.inIndex || b.low || b.id === "alt").map((b) =>
+    `<li><b>${b.icon} ${esc(b.name)}</b> — ${esc(b.note.replace("계산에 반영합니다.", "위 '산에 가나요?'에서 고도를 안내합니다."))}${b.inIndex ? " <small>(기상청 예보에 이미 반영)</small>" : ""}</li>`).join("")}</ul>
+    <p class="small">출처: ${esc(window.UV_BOOSTER_SRC || "WHO Global Solar UV Index")}. 확인된 보정 수치가 없는 요인은 숫자를 바꾸지 않고 주의사항으로만 안내합니다.</p>`;
   $$("#envChips button").forEach((b) => b.addEventListener("click", () => {
     const on = !state.env.has(b.dataset.id);
     on ? state.env.add(b.dataset.id) : state.env.delete(b.dataset.id);
@@ -564,7 +593,8 @@ async function renderGuide() {
   const elev = state.mountain ? { m: state.mountain.height, src: `${state.mountain.name} 정상 (산림청 산정보)` }
     : state.elevation ? { m: state.elevation.elevation, src: `선택 위치 (${state.elevation.source})` } : null;
   const snowGround = state.weather?.snow?.likelyOnGround;
-  const envs = ENVS.filter((e) => state.env.has(e.id) || (e.id === "snow" && snowGround));
+  const cloudy = /구름많음/.test(state.weather?.sky || "");
+  const envs = ENVS.filter((e) => state.env.has(e.id) || (e.id === "snow" && snowGround) || (e.id === "cloud" && cloudy));
   const tips = [...lv.act, ...act.tips];
   const wx = state.mountain?.wx;
   g.innerHTML = `
@@ -573,7 +603,7 @@ async function renderGuide() {
     <ul>${tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
     ${elev ? `<div class="info">고도 <b>${num(elev.m)}m</b> — ${esc(elev.src)}. 고도가 높을수록 공기층이 얇아 자외선이 강해질 수 있습니다. 기상청 지수에 고도 영향이 반영돼 있는지 확인되지 않아, 숫자를 보정하지 않고 주의사항으로만 안내합니다.</div>` : ""}
     ${wx && wx.items?.length ? `<div class="info">산 현재 날씨 (${wx.match === "name" ? "같은 산" : "같은 시·군"} 산악기상 관측소, ${esc(wx.tm)}): ${wx.items.slice(0, 2).map((x) => `${esc(x.name)} ${x.ta ?? "–"}°C·바람 ${x.ws ?? "–"}m/s`).join(" / ")}</div>` : ""}
-    ${envs.map((e) => `<div class="warn">${e.id === "snow" && snowGround && !state.env.has("snow") ? "<b>기상청 단기예보상 눈이 쌓였을 수 있습니다.</b> " : ""}${esc(e.note)} 반사율은 계산에 넣지 않았습니다.</div>`).join("")}
+    ${envs.map((e) => `<div class="warn">${e.id === "snow" && snowGround && !state.env.has("snow") ? "<b>기상청 단기예보상 눈이 쌓였을 수 있습니다.</b> " : ""}${e.id === "cloud" && cloudy && !state.env.has("cloud") ? `<b>오늘 하늘: ${esc(state.weather.sky)}.</b> ` : ""}${esc(e.note)}${e.refl ? " 반사율은 계산에 넣지 않았습니다." : ""}</div>`).join("")}
     <div id="fireBox"></div>
     <div id="seaBox"></div>
     <div id="farmBox"></div>
@@ -721,7 +751,46 @@ function renderEffects() {
     '<p class="small">출처: 기상청 자외선지수 대응요령, WHO Global Solar UV Index (2002)</p>';
 }
 let ageSeq = 0;
+let regionSeq = 0;
+async function loadRegionChart() {
+  const my = ++regionSeq, code = state.disease, areaNo = state.areaNo;
+  const svg = $("#regionChart");
+  if (!svg) return;
+  svg.innerHTML = "";
+  txt(svg, 320, 40, "건강보험심사평가원 자료 불러오는 중…", { "text-anchor": "middle", style: "font-size:15px" });
+  let d;
+  try { d = await api(`/api/disease/area?code=${code}`); }
+  catch (e) { if (my === regionSeq) { svg.innerHTML = ""; txt(svg, 320, 40, `자료를 받지 못했습니다: ${e.message}`, { "text-anchor": "middle", style: "font-size:14px;fill:#C0392B" }); } return; }
+  if (my !== regionSeq) return;
+  svg.innerHTML = "";
+  const rows = d.regions.filter((x) => x.per100k != null).sort((a, b) => b.per100k - a.per100k);
+  const fig = svg.parentNode, tip = $("#regionTip");
+  const W = 640, L = 52, R = 56, T = 10, rh = 22, H = T + rows.length * rh + 30;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const maxV = Math.max(...rows.map((x) => x.per100k), d.national.per100k || 0) || 1;
+  const x = (v) => L + (v / maxV) * (W - L - R);
+  rows.forEach((r, i) => {
+    const yy = T + i * rh, sel = r.areaNo === areaNo;
+    const g = el("g", { style: "cursor:pointer" }, svg);
+    txt(g, L - 8, yy + 15, r.name, { "text-anchor": "end", style: `font-size:13px;${sel ? "font-weight:800;fill:#1C1838" : ""}` });
+    el("rect", { x: L, y: yy + 4, width: Math.max(2, x(r.per100k) - L), height: rh - 8, rx: 4, fill: sel ? "#E8833A" : "#8C88A8" }, g);
+    txt(g, x(r.per100k) + 6, yy + 15, fmt(r.per100k, 1), { style: `font-size:12.5px;${sel ? "font-weight:800;fill:#1C1838" : ""}` });
+    const hit = el("rect", { x: 0, y: yy, width: W, height: rh, fill: "transparent" }, g);
+    hit.addEventListener("mousemove", (e) => showTip(tip, fig, e, `${esc(r.name)}: 10만 명당 ${fmt(r.per100k, 1)}명 · 진료 ${num(r.patients)}명 · 인구 ${num(r.population)}명 (누르면 이 지역 선택)`));
+    hit.addEventListener("mouseleave", () => { tip.hidden = true; });
+    hit.addEventListener("click", () => { tip.hidden = true; selectRegion(r.areaNo); });
+  });
+  if (d.national.per100k) {
+    const nx = x(d.national.per100k);
+    el("line", { x1: nx, x2: nx, y1: T, y2: T + rows.length * rh, stroke: "#1C1838", "stroke-width": 1.5, "stroke-dasharray": "4 4" }, svg);
+    txt(svg, nx, T + rows.length * rh + 18, `전국 평균 ${fmt(d.national.per100k, 1)}`, { "text-anchor": "middle", style: "font-size:12.5px;font-weight:700" });
+  }
+  const rank = rows.findIndex((r) => r.areaNo === areaNo) + 1;
+  const sel = rows[rank - 1];
+  $("#regionCap").textContent = `${d.name} — 시·도별 인구 10만 명당 진료인원 (${d.year}년)${sel ? ` · ${sel.name}은(는) 17곳 중 ${rank}위` : ""} · 막대를 누르면 그 지역으로 바뀝니다`;
+}
 async function loadAge() {
+  loadRegionChart();
   const my = ++ageSeq, code = state.disease;
   const svg = $("#ageChart");
   svg.innerHTML = "";
