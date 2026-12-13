@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://hangeul.pstatic.net/hangeul_static/css/maru-buri.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261212c">
+<link rel="stylesheet" href="style.css?v=20261213a">
 </head>
 <body>
 <a class="skip" href="#s-why">본문으로 건너뛰기</a>
@@ -80,7 +80,7 @@
       <div>
         <h3 class="fig-title">연결한 공공데이터</h3>
         <ul class="api-list" id="apiList"></ul>
-        <p class="small" id="dataCheck"></p>
+        <div class="data-check" id="dataCheck"></div>
       </div>
     </div>
   </section>
@@ -88,6 +88,7 @@
   <!-- 3. 모형 -->
   <section id="s-model" class="step">
     <div class="step-head"><span class="step-no">3</span><h2>이상 탐지 모형</h2></div>
+    <p class="plain-intro">쉽게 말해, <b>그날 자외선이 그 동네·그 계절의 평소 수준과 비교해 유난히 높거나 낮았는지</b> 알려 주는 기능입니다. 아래에서 예시 날짜를 눌러 보세요.</p>
     <p class="lead">기상청이 이미 예보를 하므로 우리는 새 예측 모형을 만들지 않았습니다. 대신 <b>“이 날의 관측값이 같은 관측소의 과거 같은 시기와 비교해 이례적인가”</b>를 판정합니다.</p>
     <ol class="flow">
       <li><b>하루 값 만들기</b><span>10·11·12·13·14시 정각 관측. UV-A·UV-B는 평균, 자외선지수는 최댓값. 유효값 4개 미만이면 결측</span></li>
@@ -99,10 +100,10 @@
 
     <div class="demo">
       <div class="demo-controls">
-        <label>관측소 <select id="mStn"></select></label>
-        <label>항목 <select id="mVar">
-          <option value="UV-B">UV-B (홍반 자외선)</option>
-          <option value="UV-A">UV-A</option>
+        <label>어느 관측소 <select id="mStn"></select></label>
+        <label>무엇을 <select id="mVar">
+          <option value="UV-B">UV-B · 피부를 태우는 자외선</option>
+          <option value="UV-A">UV-A · 피부 깊이 들어가는 자외선</option>
           <option value="UVI">자외선지수</option>
         </select></label>
         <label>날짜 <input type="date" id="mDate"></label>
@@ -163,6 +164,7 @@
         <div class="chips" id="actChips" role="radiogroup" aria-label="활동"></div>
         <h3 class="fig-title">주변 환경</h3>
         <div class="chips" id="envChips" aria-label="주변 환경"></div>
+        <details class="env-more" id="envMore"></details>
         <h3 class="fig-title">산에 가나요?</h3>
         <form class="mnt" id="mntForm">
           <label for="mntQ" class="sr">산 이름</label>
@@ -217,6 +219,12 @@
           <div class="tip" id="ageTip" hidden></div>
         </figure>
         <p class="small" id="ageSrc"></p>
+        <h3 class="fig-title">시·도별로 보면</h3>
+        <figure>
+          <svg id="regionChart" viewBox="0 0 640 420" role="img" aria-labelledby="regionCap"></svg>
+          <figcaption id="regionCap">시·도별 인구 10만 명당 진료인원</figcaption>
+          <div class="tip" id="regionTip" hidden></div>
+        </figure>
       </div>
     </div>
     <p class="caveat">진료 통계는 실제 발생률과 같지 않으며, 자외선 관측자료와 진료 현황을 나란히 보여 준다고 자외선이 질환을 일으켰다는 뜻은 아닙니다. 이 서비스는 진단이나 개인별 발병 위험 예측을 하지 않습니다.</p>
@@ -266,7 +274,7 @@
 <div class="net-badge" id="netBadge" role="status" hidden></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="../content.js?v=20261212c"></script>
-<script src="app.js?v=20261212c"></script>
+<script src="../content.js?v=20261213a"></script>
+<script src="app.js?v=20261213a"></script>
 </body>
 </html>

@@ -395,3 +395,72 @@ table.params td:first-child { white-space: nowrap; font-weight: 600; }
 /* 처음 지도로 버튼 (확대·축소 버튼 아래) */
 .home-ctl a { width: auto !important; padding: 0 9px; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .home-ctl a span { font-size: 15px; margin-right: 2px; }
+
+/* ===== 2026-12-13 수정 ===== */
+/* 이상 탐지: 쉬운 말 */
+.metric .big.plain { font-size: 21px; line-height: 1.25; margin: 6px 0 4px; letter-spacing: -0.3px; }
+.ano-say { font-size: 14px; line-height: 1.65; margin: 4px 0 12px; color: var(--ink); }
+.ano-facts { margin: 12px 0 6px; padding-left: 1.1em; font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
+.ano-facts li { margin-bottom: 3px; }
+/* 평소 범위 막대 */
+.ng { margin: 26px 2px 4px; }
+.ng-track { position: relative; height: 14px; border-radius: 999px; background: #e9eef4; }
+.ng-ok { position: absolute; top: 0; bottom: 0; background: #cfe8d6; border-radius: 999px; }
+.ng-mid { position: absolute; top: 0; bottom: 0; background: #8fcca1; border-radius: 999px; }
+.ng-mean { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #3d7a52; transform: translateX(-1px); }
+.ng-now { position: absolute; top: -7px; width: 6px; height: 28px; border-radius: 3px; background: var(--ink); transform: translateX(-3px); box-shadow: 0 0 0 2px #fff; }
+.ng-now em { position: absolute; bottom: 31px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-style: normal; font-size: 12px; font-weight: 800;
+  background: var(--ink); color: #fff; padding: 2px 7px; border-radius: 6px; }
+.ng-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: 11.5px; color: var(--ink-2); }
+.ng-k { display: inline-block; width: 12px; height: 8px; border-radius: 3px; margin-right: 4px; vertical-align: 0; }
+.ng-k.mid { background: #8fcca1; } .ng-k.ok { background: #cfe8d6; } .ng-k.mean { width: 2px; height: 10px; background: #3d7a52; }
+.obs-say { border-left: 5px solid; padding: 8px 12px; background: var(--surface-2); border-radius: 0 10px 10px 0; font-size: 13px; line-height: 1.55; margin: 8px 0 4px; }
+.obs-word { font-size: 17px; font-weight: 800; margin-bottom: 2px; }
+.obs-form label { font-weight: 600; }
+
+/* 자외선이 강해지는 환경 */
+.boosts { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-top: 8px; }
+.boost { border: 1px solid var(--line); border-radius: 12px; padding: 9px 11px; background: var(--surface); }
+.boost.on { border-color: var(--accent); background: #fff4ea; box-shadow: inset 4px 0 0 var(--accent); }
+.boost.dim { opacity: 0.72; }
+.boost .bh { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
+.boost .bi { font-size: 17px; }
+.boost p { margin: 5px 0 0; font-size: 12px; line-height: 1.5; color: var(--ink-2); }
+.boost p.now { color: #b4500c; font-weight: 700; }
+.bt { font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; margin-left: auto; white-space: nowrap; }
+.bt.in { background: #e3effd; color: #1f5fae; } .bt.calc { background: #ffe7d2; color: #b4500c; }
+.bt.care { background: #fff3c4; color: #7a5b00; } .bt.low { background: #eef1f4; color: #5f6b77; }
+.boost-alert { font-size: 13px; line-height: 1.55; }
+.env-toggles { flex-wrap: wrap; }
+.env-toggles .tg-lbl { flex-basis: 100%; font-size: 12px; font-weight: 700; color: var(--ink-2); margin-top: 6px; }
+.env-toggles .tg-lbl small { font-weight: 400; color: var(--ink-3); }
+.env-toggles.care .tog { background: #fffbea; }
+
+/* 지역별 질환 통계 그래프 */
+.rg-head { margin: 14px 0 6px; font-size: 13px; }
+.rg-head span { color: var(--ink-2); font-size: 12px; }
+.rgbars { display: grid; gap: 3px; }
+.rgbar { display: grid; grid-template-columns: 40px 1fr 46px; align-items: center; gap: 6px; font: inherit; font-size: 12px; color: var(--ink-2);
+  background: none; border: 0; padding: 2px 4px; border-radius: 6px; cursor: pointer; text-align: left; }
+.rgbar:hover, .rgbar:focus-visible { background: var(--surface-2); }
+.rgbar .track { position: relative; height: 13px; border-radius: 4px; background: var(--surface-2); }
+.rgbar .track i { position: absolute; left: 0; top: 0; bottom: 0; background: #9cc4f0; border-radius: 4px; }
+.rgbar .track s { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 2px dashed #142f4c; }
+.rgbar .cnt { text-align: right; font-variant-numeric: tabular-nums; }
+.rgbar.hi { color: var(--ink); font-weight: 800; }
+.rgbar.hi .track i { background: var(--accent); }
+.rg-cap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 11.5px; color: var(--ink-3); margin-top: 6px; }
+.rg-k { display: inline-block; width: 0; height: 10px; border-left: 2px dashed #142f4c; margin-right: 5px; vertical-align: -1px; }
+
+/* 자료 상태 점검: 가로 전체, 줄마다 읽기 쉽게 */
+.status-box { margin-top: 10px; }
+.st-list { display: grid; gap: 8px; }
+.st-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 2px 12px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); font-size: 12.5px; line-height: 1.5; }
+.st-name { font-weight: 700; color: var(--ink); }
+.st-when { color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+.st-why { grid-column: 1 / -1; color: var(--ink-2); }
+.st-tag { font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; margin-left: 4px; white-space: nowrap; }
+.st-tag.use { background: #dff3e5; color: #24703c; } .st-tag.skip { background: #eef1f4; color: #5f6b77; }
+@media (max-width: 520px) { .st-row { grid-template-columns: 1fr; } .st-when { text-align: left; } }
+.ng-now em.l { left: -3px; transform: none; }
+.ng-now em.r { left: auto; right: -3px; transform: none; }

@@ -51,6 +51,37 @@ window.ENV_FACTORS = {
   altitudePer1000: 0.1, // 고도 1,000m 상승마다 약 10% 증가
 };
 
+// 자외선이 강해지는 그 밖의 상황. WHO가 수치를 제시한 반사·고도만 계산에 넣고(ENV_FACTORS),
+// 나머지는 확인된 보정 수치가 없어 숫자를 바꾸지 않고 주의사항으로만 안내한다.
+//  inIndex: true → 기상청 자외선지수 예보에 이미 반영되는 요인 (중복해서 곱하지 않음)
+window.UV_BOOSTERS = [
+  { id: "noon", icon: "☀️", name: "한낮 (해가 높을 때)", inIndex: true,
+    note: "해가 높이 뜰수록 자외선이 강하고, 남중 시각 앞뒤로 가장 강합니다. 시간대별 예보에 이미 들어 있습니다." },
+  { id: "season", icon: "🌸", name: "봄·여름, 남쪽 지역", inIndex: true,
+    note: "해가 높이 뜨는 계절과 위도가 낮은 곳(예: 제주)일수록 강합니다. 지역·날짜별 예보에 이미 들어 있습니다." },
+  { id: "ozone", icon: "🌐", name: "오존층이 얇을 때", inIndex: true,
+    note: "오존은 자외선을 흡수합니다. 오존이 적으면 땅에 닿는 자외선이 늘어나며, 예보에 이미 반영됩니다." },
+  { id: "cloud", icon: "⛅", name: "얇거나 흩어진 구름", inIndex: true,
+    note: "얇은 구름은 자외선을 거의 막지 못하고, 산란 때문에 오히려 높아질 수도 있습니다. 흐린 날에도 방심하지 마세요." },
+  { id: "snow", icon: "❄️", name: "눈 쌓인 곳", calc: "snow",
+    note: "새로 내린 눈은 자외선을 최대 80% 반사합니다. 계산에 반영합니다." },
+  { id: "water", icon: "🌊", name: "바다·물가 (물거품)", calc: "water",
+    note: "바다 거품은 약 25% 반사합니다. 계산에 반영합니다." },
+  { id: "sand", icon: "🏖️", name: "모래사장", calc: "sand",
+    note: "마른 모래는 약 15% 반사합니다. 계산에 반영합니다." },
+  { id: "alt", icon: "⛰️", name: "높은 곳 (산·고지대)", calc: "alt",
+    note: "1,000m 높아질 때마다 약 10% 강해집니다. 계산에 반영합니다." },
+  { id: "grass", icon: "🌱", name: "풀밭·흙·잔잔한 물", low: true,
+    note: "반사가 10% 미만으로 작아 계산에 넣지 않습니다." },
+  { id: "pave", icon: "🏙️", name: "밝은 바닥·흰 벽 (콘크리트 등)", caution: true,
+    note: "밝은 바닥이나 벽은 자외선을 어느 정도 반사합니다. 확인된 수치가 없어 숫자는 바꾸지 않고 주의만 안내합니다." },
+  { id: "swim", icon: "🏊", name: "물속 (수영 중)", caution: true,
+    note: "물은 자외선을 일부만 막아, 물속에 있어도 자외선이 닿습니다. 물에서 나온 뒤 차단제를 다시 바르세요." },
+  { id: "glass", icon: "🚗", name: "차 안·창가", caution: true,
+    note: "일반 유리는 UV-B를 대부분 막지만 UV-A는 통과합니다. 오래 운전하거나 창가에 있으면 UV-A에 노출됩니다." },
+];
+window.UV_BOOSTER_SRC = "WHO 외, Global Solar UV Index: A Practical Guide (2002)";
+
 // 2. 활동 유형별 맞춤 안내 + 연구 근거 카드
 window.ACTIVITIES = [
   { id: "daily", name: "일상·출퇴근", hours: [8, 19], env: {},
