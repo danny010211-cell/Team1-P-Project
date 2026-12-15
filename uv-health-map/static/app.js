@@ -1307,7 +1307,7 @@ async function renderChronic() {
   try {
     const k = await api("/api/knhanes");
     if (!k.items.length) { card.hidden = true; return; }
-    card.innerHTML = `<h3>자외선 걱정에 야외활동을 끊지는 마세요 <small class="h-sub">성인 만성질환 유병률 (${esc(k.items[0].year)}년)</small></h3>
+    card.innerHTML = `<h3>성인 만성질환 유병률 <small class="h-sub">${esc(k.items[0].year)}년</small></h3>
       <div class="dz-sum">${k.items.map((x) => `<div><div class="k">${esc(x.name)}</div><div class="n">${x.all ?? "–"}<small>%</small></div>
         <div class="k">남 ${x.male ?? "–"} · 여 ${x.female ?? "–"}</div></div>`).join("")}</div>
       <p class="src">우리나라 성인 열 명 중 두세 명이 고혈압·고콜레스테롤혈증을 가지고 있고, 이런 만성질환 관리에는 꾸준한 신체활동이 권장됩니다(WHO 신체활동 지침). 자외선이 강한 한낮을 피해 아침·저녁에 걷고, 낮에 나갈 때는 모자·차단제를 챙기세요.</p>
