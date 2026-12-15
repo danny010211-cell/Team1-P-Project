@@ -1,0 +1,680 @@
+{
+ "years": [
+  2022,
+  2023,
+  2024,
+  2025
+ ],
+ "by_year": {
+  "2022": {
+   "female": 4173,
+   "male": 3209,
+   "female_share": 0.5653,
+   "count_ratio": 1.3,
+   "p_count_binom_1s": 1.551721942005866e-29,
+   "rate_f": 28.8,
+   "rate_m": 21.1,
+   "rr": 1.369,
+   "rr_ci95": [
+    1.308,
+    1.434
+   ],
+   "pop_female_share": 0.4871,
+   "p_rate_cond_binom_1s": 1.7266715124870393e-41,
+   "visits_per_patient_f": 1.22,
+   "visits_per_patient_m": 1.21
+  },
+  "2023": {
+   "female": 6453,
+   "male": 4354,
+   "female_share": 0.5971,
+   "count_ratio": 1.482,
+   "p_count_binom_1s": 1.9431483080768303e-91,
+   "rate_f": 45.1,
+   "rate_m": 28.9,
+   "rr": 1.56,
+   "rr_ci95": [
+    1.501,
+    1.621
+   ],
+   "pop_female_share": 0.4872,
+   "p_rate_cond_binom_1s": 2.3246230743847796e-116,
+   "visits_per_patient_f": 1.26,
+   "visits_per_patient_m": 1.2
+  },
+  "2024": {
+   "female": 5988,
+   "male": 4035,
+   "female_share": 0.5974,
+   "count_ratio": 1.484,
+   "p_count_binom_1s": 1.698470257592415e-85,
+   "rate_f": 42.4,
+   "rate_m": 27.1,
+   "rr": 1.562,
+   "rr_ci95": [
+    1.501,
+    1.626
+   ],
+   "pop_female_share": 0.4872,
+   "p_rate_cond_binom_1s": 1.1261012157498865e-108,
+   "visits_per_patient_f": 1.29,
+   "visits_per_patient_m": 1.23
+  },
+  "2025": {
+   "female": 5869,
+   "male": 4520,
+   "female_share": 0.5649,
+   "count_ratio": 1.298,
+   "p_count_binom_1s": 2.4507636946720003e-40,
+   "rate_f": 42.2,
+   "rate_m": 30.8,
+   "rr": 1.368,
+   "rr_ci95": [
+    1.316,
+    1.422
+   ],
+   "pop_female_share": 0.487,
+   "p_rate_cond_binom_1s": 4.122448298784365e-57,
+   "visits_per_patient_f": 1.24,
+   "visits_per_patient_m": 1.22
+  }
+ },
+ "cells": [
+  {
+   "year": 2022,
+   "age": 20,
+   "female": 1547,
+   "male": 1160,
+   "rate_f": 50.6,
+   "rate_m": 34.5,
+   "rr": 1.467,
+   "rr_ci95": [
+    1.36,
+    1.583
+   ]
+  },
+  {
+   "year": 2022,
+   "age": 30,
+   "female": 1429,
+   "male": 1100,
+   "rate_f": 44.8,
+   "rate_m": 32.1,
+   "rr": 1.398,
+   "rr_ci95": [
+    1.292,
+    1.512
+   ]
+  },
+  {
+   "year": 2022,
+   "age": 40,
+   "female": 781,
+   "male": 664,
+   "rate_f": 19.7,
+   "rate_m": 16.2,
+   "rr": 1.213,
+   "rr_ci95": [
+    1.094,
+    1.345
+   ]
+  },
+  {
+   "year": 2022,
+   "age": 50,
+   "female": 416,
+   "male": 285,
+   "rate_f": 9.8,
+   "rate_m": 6.5,
+   "rr": 1.492,
+   "rr_ci95": [
+    1.283,
+    1.735
+   ]
+  },
+  {
+   "year": 2023,
+   "age": 20,
+   "female": 2306,
+   "male": 1390,
+   "rate_f": 77.9,
+   "rate_m": 42.9,
+   "rr": 1.814,
+   "rr_ci95": [
+    1.697,
+    1.939
+   ]
+  },
+  {
+   "year": 2023,
+   "age": 30,
+   "female": 2220,
+   "male": 1512,
+   "rate_f": 70.4,
+   "rate_m": 44.2,
+   "rr": 1.592,
+   "rr_ci95": [
+    1.492,
+    1.7
+   ]
+  },
+  {
+   "year": 2023,
+   "age": 40,
+   "female": 1331,
+   "male": 994,
+   "rate_f": 34.2,
+   "rate_m": 24.7,
+   "rr": 1.385,
+   "rr_ci95": [
+    1.276,
+    1.504
+   ]
+  },
+  {
+   "year": 2023,
+   "age": 50,
+   "female": 596,
+   "male": 458,
+   "rate_f": 13.8,
+   "rate_m": 10.4,
+   "rr": 1.324,
+   "rr_ci95": [
+    1.172,
+    1.496
+   ]
+  },
+  {
+   "year": 2024,
+   "age": 20,
+   "female": 1892,
+   "male": 1215,
+   "rate_f": 66.3,
+   "rate_m": 39.2,
+   "rr": 1.691,
+   "rr_ci95": [
+    1.573,
+    1.817
+   ]
+  },
+  {
+   "year": 2024,
+   "age": 30,
+   "female": 2169,
+   "male": 1513,
+   "rate_f": 68.5,
+   "rate_m": 43.8,
+   "rr": 1.565,
+   "rr_ci95": [
+    1.466,
+    1.672
+   ]
+  },
+  {
+   "year": 2024,
+   "age": 40,
+   "female": 1256,
+   "male": 875,
+   "rate_f": 33.1,
+   "rate_m": 22.3,
+   "rr": 1.484,
+   "rr_ci95": [
+    1.362,
+    1.618
+   ]
+  },
+  {
+   "year": 2024,
+   "age": 50,
+   "female": 671,
+   "male": 432,
+   "rate_f": 15.6,
+   "rate_m": 9.8,
+   "rr": 1.581,
+   "rr_ci95": [
+    1.401,
+    1.784
+   ]
+  },
+  {
+   "year": 2025,
+   "age": 20,
+   "female": 1729,
+   "male": 1391,
+   "rate_f": 63.3,
+   "rate_m": 47.1,
+   "rr": 1.343,
+   "rr_ci95": [
+    1.251,
+    1.441
+   ]
+  },
+  {
+   "year": 2025,
+   "age": 30,
+   "female": 2201,
+   "male": 1666,
+   "rate_f": 69.1,
+   "rate_m": 47.7,
+   "rr": 1.449,
+   "rr_ci95": [
+    1.36,
+    1.545
+   ]
+  },
+  {
+   "year": 2025,
+   "age": 40,
+   "female": 1306,
+   "male": 1012,
+   "rate_f": 35.1,
+   "rate_m": 26.2,
+   "rr": 1.338,
+   "rr_ci95": [
+    1.233,
+    1.453
+   ]
+  },
+  {
+   "year": 2025,
+   "age": 50,
+   "female": 633,
+   "male": 451,
+   "rate_f": 14.8,
+   "rate_m": 10.4,
+   "rr": 1.428,
+   "rr_ci95": [
+    1.266,
+    1.612
+   ]
+  }
+ ],
+ "controls": {
+  "2022": {
+   "age0_19": {
+    "female": 1166,
+    "male": 1155,
+    "female_share": 0.5024,
+    "count_ratio": 1.01,
+    "p_count_binom_1s": 0.4177855538029706,
+    "rate_f": 29.1,
+    "rate_m": 27.3,
+    "rr": 1.068,
+    "rr_ci95": [
+     0.985,
+     1.159
+    ],
+    "pop_female_share": 0.4859,
+    "p_rate_cond_binom_1s": 0.05869792764276789,
+    "visits_per_patient_f": 1.2,
+    "visits_per_patient_m": 1.2
+   },
+   "age60plus": {
+    "female": 550,
+    "male": 369,
+    "female_share": 0.5985,
+    "count_ratio": 1.491,
+    "p_count_binom_1s": 1.2896177541258824e-09,
+    "rate_f": 7.5,
+    "rate_m": 6.0,
+    "rr": 1.253,
+    "rr_ci95": [
+     1.099,
+     1.43
+    ],
+    "pop_female_share": 0.5432,
+    "p_rate_cond_binom_1s": 0.0004126142228216631,
+    "visits_per_patient_f": 1.75,
+    "visits_per_patient_m": 1.46
+   }
+  },
+  "2023": {
+   "age0_19": {
+    "female": 1734,
+    "male": 1688,
+    "female_share": 0.5067,
+    "count_ratio": 1.027,
+    "p_count_binom_1s": 0.22087209697194216,
+    "rate_f": 44.7,
+    "rate_m": 41.2,
+    "rr": 1.085,
+    "rr_ci95": [
+     1.015,
+     1.16
+    ],
+    "pop_female_share": 0.4863,
+    "p_rate_cond_binom_1s": 0.00890805045958366,
+    "visits_per_patient_f": 1.18,
+    "visits_per_patient_m": 1.18
+   },
+   "age60plus": {
+    "female": 491,
+    "male": 417,
+    "female_share": 0.5407,
+    "count_ratio": 1.177,
+    "p_count_binom_1s": 0.007682174716461746,
+    "rate_f": 6.5,
+    "rate_m": 6.5,
+    "rr": 0.996,
+    "rr_ci95": [
+     0.874,
+     1.135
+    ],
+    "pop_female_share": 0.5417,
+    "p_rate_cond_binom_1s": 0.5375392023578991,
+    "visits_per_patient_f": 1.55,
+    "visits_per_patient_m": 1.55
+   }
+  },
+  "2024": {
+   "age0_19": {
+    "female": 1452,
+    "male": 1578,
+    "female_share": 0.4792,
+    "count_ratio": 0.92,
+    "p_count_binom_1s": 0.9894853886370353,
+    "rate_f": 38.4,
+    "rate_m": 39.6,
+    "rr": 0.97,
+    "rr_ci95": [
+     0.904,
+     1.042
+    ],
+    "pop_female_share": 0.4867,
+    "p_rate_cond_binom_1s": 0.8007383959728424,
+    "visits_per_patient_f": 1.22,
+    "visits_per_patient_m": 1.18
+   },
+   "age60plus": {
+    "female": 576,
+    "male": 397,
+    "female_share": 0.592,
+    "count_ratio": 1.451,
+    "p_count_binom_1s": 5.26282704810021e-09,
+    "rate_f": 7.4,
+    "rate_m": 6.0,
+    "rr": 1.234,
+    "rr_ci95": [
+     1.086,
+     1.402
+    ],
+    "pop_female_share": 0.5405,
+    "p_rate_cond_binom_1s": 0.0006793401220358934,
+    "visits_per_patient_f": 1.54,
+    "visits_per_patient_m": 1.7
+   }
+  },
+  "2025": {
+   "age0_19": {
+    "female": 1496,
+    "male": 1841,
+    "female_share": 0.4483,
+    "count_ratio": 0.813,
+    "p_count_binom_1s": 0.9999999989815659,
+    "rate_f": 40.5,
+    "rate_m": 47.3,
+    "rr": 0.856,
+    "rr_ci95": [
+     0.8,
+     0.916
+    ],
+    "pop_female_share": 0.487,
+    "p_rate_cond_binom_1s": 0.9999964858577484,
+    "visits_per_patient_f": 1.17,
+    "visits_per_patient_m": 1.17
+   },
+   "age60plus": {
+    "female": 525,
+    "male": 449,
+    "female_share": 0.539,
+    "count_ratio": 1.169,
+    "p_count_binom_1s": 0.008105309260421021,
+    "rate_f": 6.5,
+    "rate_m": 6.5,
+    "rr": 0.998,
+    "rr_ci95": [
+     0.88,
+     1.132
+    ],
+    "pop_female_share": 0.5395,
+    "p_rate_cond_binom_1s": 0.5259475702404486,
+    "visits_per_patient_f": 1.48,
+    "visits_per_patient_m": 1.67
+   }
+  }
+ },
+ "pooled_4y": {
+  "female": 22483,
+  "male": 16118,
+  "female_share": 0.5824,
+  "count_ratio": 1.395,
+  "p_count_binom_1s": 1.636224080628042e-231,
+  "rate_f": 39.6,
+  "rate_m": 26.9,
+  "rr": 1.469,
+  "rr_ci95": [
+   1.439,
+   1.499
+  ],
+  "pop_female_share": 0.4871,
+  "p_rate_cond_binom_1s": 2.832618736946124e-308,
+  "visits_per_patient_f": 1.25,
+  "visits_per_patient_m": 1.21
+ },
+ "pooled_4y_by_age": {
+  "20": {
+   "female": 7474,
+   "male": 5156,
+   "female_share": 0.5918,
+   "count_ratio": 1.45,
+   "p_count_binom_1s": 2.8878533282142875e-95,
+   "rate_f": 64.4,
+   "rate_m": 40.8,
+   "rr": 1.58,
+   "rr_ci95": [
+    1.525,
+    1.637
+   ],
+   "pop_female_share": 0.4784,
+   "p_rate_cond_binom_1s": 6.544229066803833e-144,
+   "visits_per_patient_f": 1.2,
+   "visits_per_patient_m": 1.18
+  },
+  "30": {
+   "female": 8019,
+   "male": 5791,
+   "female_share": 0.5807,
+   "count_ratio": 1.385,
+   "p_count_binom_1s": 9.938833979948006e-81,
+   "rate_f": 63.2,
+   "rate_m": 42.0,
+   "rr": 1.506,
+   "rr_ci95": [
+    1.456,
+    1.558
+   ],
+   "pop_female_share": 0.4791,
+   "p_rate_cond_binom_1s": 1.3089638850741813e-126,
+   "visits_per_patient_f": 1.22,
+   "visits_per_patient_m": 1.18
+  },
+  "40": {
+   "female": 4674,
+   "male": 3545,
+   "female_share": 0.5687,
+   "count_ratio": 1.318,
+   "p_count_binom_1s": 6.03040924116107e-36,
+   "rate_f": 30.4,
+   "rate_m": 22.3,
+   "rr": 1.364,
+   "rr_ci95": [
+    1.305,
+    1.424
+   ],
+   "pop_female_share": 0.4916,
+   "p_rate_cond_binom_1s": 9.866774874133157e-45,
+   "visits_per_patient_f": 1.32,
+   "visits_per_patient_m": 1.24
+  },
+  "50": {
+   "female": 2316,
+   "male": 1626,
+   "female_share": 0.5875,
+   "count_ratio": 1.424,
+   "p_count_binom_1s": 1.8705682996137526e-28,
+   "rate_f": 13.5,
+   "rate_m": 9.3,
+   "rr": 1.451,
+   "rr_ci95": [
+    1.362,
+    1.546
+   ],
+   "pop_female_share": 0.4954,
+   "p_rate_cond_binom_1s": 2.5026212558596783e-31,
+   "visits_per_patient_f": 1.4,
+   "visits_per_patient_m": 1.36
+  }
+ },
+ "pooled_4y_controls": {
+  "age0_19": {
+   "female": 5848,
+   "male": 6262,
+   "female_share": 0.4829,
+   "count_ratio": 0.934,
+   "p_count_binom_1s": 0.99991886949234,
+   "rate_f": 38.1,
+   "rate_m": 38.6,
+   "rr": 0.986,
+   "rr_ci95": [
+    0.951,
+    1.022
+   ],
+   "pop_female_share": 0.4865,
+   "p_rate_cond_binom_1s": 0.7863154194448648,
+   "visits_per_patient_f": 1.19,
+   "visits_per_patient_m": 1.18
+  },
+  "age60plus": {
+   "female": 2142,
+   "male": 1632,
+   "female_share": 0.5676,
+   "count_ratio": 1.312,
+   "p_count_binom_1s": 5.2974016349559644e-17,
+   "rate_f": 7.0,
+   "rate_m": 6.3,
+   "rr": 1.113,
+   "rr_ci95": [
+    1.043,
+    1.187
+   ],
+   "pop_female_share": 0.5412,
+   "p_rate_cond_binom_1s": 0.0005932750668913167,
+   "visits_per_patient_f": 1.58,
+   "visits_per_patient_m": 1.6
+  }
+ },
+ "main_2025": {
+  "female": 5869,
+  "male": 4520,
+  "female_share": 0.5649,
+  "count_ratio": 1.298,
+  "p_count_binom_1s": 2.4507636946720003e-40,
+  "rate_f": 42.2,
+  "rate_m": 30.8,
+  "rr": 1.368,
+  "rr_ci95": [
+   1.316,
+   1.422
+  ],
+  "pop_female_share": 0.487,
+  "p_rate_cond_binom_1s": 4.122448298784365e-57,
+  "visits_per_patient_f": 1.24,
+  "visits_per_patient_m": 1.22
+ },
+ "main_2025_by_age": {
+  "20": {
+   "female": 1729,
+   "male": 1391,
+   "female_share": 0.5542,
+   "count_ratio": 1.243,
+   "p_count_binom_1s": 7.753777901701736e-10,
+   "rate_f": 63.3,
+   "rate_m": 47.1,
+   "rr": 1.343,
+   "rr_ci95": [
+    1.251,
+    1.441
+   ],
+   "pop_female_share": 0.4807,
+   "p_rate_cond_binom_1s": 1.3107251486856901e-16,
+   "visits_per_patient_f": 1.2,
+   "visits_per_patient_m": 1.2
+  },
+  "30": {
+   "female": 2201,
+   "male": 1666,
+   "female_share": 0.5692,
+   "count_ratio": 1.321,
+   "p_count_binom_1s": 3.9579254311957185e-18,
+   "rate_f": 69.1,
+   "rate_m": 47.7,
+   "rr": 1.449,
+   "rr_ci95": [
+    1.36,
+    1.545
+   ],
+   "pop_female_share": 0.4768,
+   "p_rate_cond_binom_1s": 8.40760380161073e-31,
+   "visits_per_patient_f": 1.2,
+   "visits_per_patient_m": 1.17
+  },
+  "40": {
+   "female": 1306,
+   "male": 1012,
+   "female_share": 0.5634,
+   "count_ratio": 1.291,
+   "p_count_binom_1s": 5.518758416742185e-10,
+   "rate_f": 35.1,
+   "rate_m": 26.2,
+   "rr": 1.338,
+   "rr_ci95": [
+    1.233,
+    1.453
+   ],
+   "pop_female_share": 0.4909,
+   "p_rate_cond_binom_1s": 1.6470776110298485e-12,
+   "visits_per_patient_f": 1.31,
+   "visits_per_patient_m": 1.3
+  },
+  "50": {
+   "female": 633,
+   "male": 451,
+   "female_share": 0.5839,
+   "count_ratio": 1.404,
+   "p_count_binom_1s": 1.7945799924578095e-08,
+   "rate_f": 14.8,
+   "rate_m": 10.4,
+   "rr": 1.428,
+   "rr_ci95": [
+    1.266,
+    1.612
+   ],
+   "pop_female_share": 0.4956,
+   "p_rate_cond_binom_1s": 3.371935525722588e-09,
+   "visits_per_patient_f": 1.33,
+   "visits_per_patient_m": 1.27
+  }
+ },
+ "consistency": {
+  "cells": 16,
+  "female_more_count": 16,
+  "female_higher_rate": 16,
+  "rr_ci_above_1": 16.0
+ },
+ "pop_n_sido": {
+  "2022": 17,
+  "2023": 17,
+  "2024": 17,
+  "2025": 17
+ }
+}
