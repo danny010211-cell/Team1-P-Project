@@ -434,7 +434,6 @@ table.params td:first-child { white-space: nowrap; font-weight: 600; }
 .env-toggles { flex-wrap: wrap; }
 .env-toggles .tg-lbl { flex-basis: 100%; font-size: 12px; font-weight: 700; color: var(--ink-2); margin-top: 6px; }
 .env-toggles .tg-lbl small { font-weight: 400; color: var(--ink-3); }
-.env-toggles.care .tog { background: #fffbea; }
 
 /* 지역별 질환 통계 그래프 */
 .rg-head { margin: 14px 0 6px; font-size: 13px; }
