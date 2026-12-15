@@ -499,7 +499,7 @@ function initActivity() {
     if (!b) return;
     setActivity(b.dataset.id);
   });
-  ["#hStart", "#hEnd", "#envSnow", "#envSand", "#envWater", "#envPave", "#envSwim", "#envGlass", "#envCloud"].forEach((s) => $(s).addEventListener("change", renderActivity));
+  ["#hStart", "#hEnd", "#envSnow", "#envSand", "#envWater"].forEach((s) => $(s).addEventListener("change", renderActivity));
   $("#envAlt").addEventListener("input", () => {
     $("#altOut").textContent = $("#envAlt").value + " m";
     state.alt = { kind: "manual" };
@@ -569,10 +569,6 @@ function setActivity(id) {
   $("#envSnow").checked = !!a.env.snow || !!state.weather?.snow?.likelyOnGround;
   $("#envSand").checked = !!a.env.sand;
   $("#envWater").checked = !!a.env.water;
-  $("#envSwim").checked = a.id === "water";
-  $("#envGlass").checked = false;
-  $("#envPave").checked = false;
-  $("#envCloud").checked = /구름많음/.test(state.weather?.sky || "");
   // 고도: 산 정상을 골랐으면 유지, 아니면 지도 위치 고도(없으면 활동 기본값)
   if (state.alt.kind !== "mountain") {
     const v = state.elevation ?? (a.env.altitude || 0);
@@ -598,16 +594,14 @@ function actInputs() {
   const alt = +$("#envAlt").value;
   const altF = 1 + (alt / 1000) * F.altitudePer1000;
   if (alt) reasons.push(`고도 ${alt}m +${Math.round((altF - 1) * 100)}%`);
-  const cautions = UV_BOOSTERS.filter((b) => b.caution || b.id === "cloud")
-    .filter((b) => $({ pave: "#envPave", swim: "#envSwim", glass: "#envGlass", cloud: "#envCloud" }[b.id])?.checked);
-  return { h0, h1, reasons, cautions, mult: (1 + refl) * altF };
+  return { h0, h1, reasons, mult: (1 + refl) * altF };
 }
 
 function renderActivity() {
   const s = state.selected;
   if (!s) return;
   const a = ACTIVITIES.find((x) => x.id === state.activity);
-  const { h0, h1, reasons, cautions, mult } = actInputs();
+  const { h0, h1, reasons, mult } = actInputs();
   // 활동 시간과 겹치는 3시간 구간(예보 시각 t ~ t+3)
   const inWin = s.uv.slots.filter((x) => x.time.startsWith(s.targetDay)).filter((x) => {
     const h = +x.time.slice(11, 13);
@@ -626,10 +620,9 @@ function renderActivity() {
       <div class="num"><div class="k">환경 반영 추정 노출</div><div class="n" style="color:${lvA.color}">${adj}</div><div class="k">${lvA.key} 수준 · ×${mult.toFixed(2)}</div></div>
     </div>
     <div class="why">${reasons.length ? "반영 요인: " + reasons.join(", ") : "추가 노출 요인 없음 (위에서 눈·모래·물가·고도를 선택할 수 있음)"}.
-    WHO 가이드의 반사율·고도 수치를 곱한 <b>참고용 추정치</b>이며 공식 예보값이 아닙니다.
-    ${cautions.length ? `<br>숫자는 그대로 두고 주의만: ${cautions.map((c) => esc(c.name)).join(", ")} (확인된 보정 수치 없음).` : ""}</div>`;
+    WHO 가이드의 반사율·고도 수치를 곱한 <b>참고용 추정치</b>이며 공식 예보값이 아닙니다.</div>`;
 
-  const tips = [...cautions.map((c) => `${c.name}: ${c.note.replace(/ 확인된 수치가 없어.*$/, "")}`), ...a.tips];
+  const tips = [...a.tips];
   if (lvA.key !== "낮음") tips.unshift(...lvA.act.slice(0, 2));
   $("#actTips").innerHTML = `<h3>${esc(a.name)} 맞춤 예방수칙</h3><ul class="tips">${[...new Set(tips)].map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`;
   $("#actEvidence").innerHTML = a.evidence.map((e) => `
