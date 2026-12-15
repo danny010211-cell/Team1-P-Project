@@ -15,6 +15,7 @@ import sys
 import threading
 import time
 import urllib.error
+import http.client
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -1323,7 +1324,12 @@ def fetch_address(lat, lon):
         return {"text": r.get("text"), "sido": st.get("level1"), "sigungu": st.get("level2"),
                 "dong": st.get("level4A") or st.get("level4L"), "source": "디지털트윈국토 주소 API"}
 
-    return cached(f"addr:{lat:.4f},{lon:.4f}", 86400, load)
+    # 주소는 보조 정보: 디지털트윈국토가 응답하지 않으면(예: 해외 서버에서 연결 거부) 오류 대신 '주소 없음'으로 응답.
+    # 실패는 캐시하지 않으므로 서비스가 다시 응답하면 바로 주소가 표시된다.
+    try:
+        return cached(f"addr:{lat:.4f},{lon:.4f}", 86400, load)
+    except (OSError, http.client.HTTPException, ValueError) as e:
+        return {"text": None, "unavailable": True, "reason": type(e).__name__}
 
 
 def fetch_tile(layer, z, y, x):
