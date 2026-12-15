@@ -1,0 +1,541 @@
+{
+ "n_winter_days": 957,
+ "years": [
+  2016,
+  2017,
+  2018,
+  2019,
+  2020,
+  2021,
+  2022,
+  2023,
+  2024,
+  2025,
+  2026
+ ],
+ "uvi_describe": {
+  "count": 957.0,
+  "mean": 1.689,
+  "std": 0.8,
+  "min": 0.0,
+  "25%": 1.2,
+  "50%": 1.6,
+  "75%": 2.1,
+  "max": 4.3
+ },
+ "scenarios": [
+  {
+   "scenario": "보정 없음",
+   "M": 1.0,
+   "moderate_plus": 150,
+   "high_plus": 0,
+   "pct": 0.0,
+   "ci95_pct": [
+    0.0,
+    0.4
+   ],
+   "very_high_plus": 0,
+   "mcnemar": {
+    "b_high_to_not": 0,
+    "c_not_to_high": 0,
+    "p_exact": 1.0
+   },
+   "by_month_pct": {
+    "1": 0.0,
+    "2": 0.0,
+    "12": 0.0
+   }
+  },
+  {
+   "scenario": "눈(평지)",
+   "M": 1.8,
+   "moderate_plus": 609,
+   "high_plus": 60,
+   "pct": 6.27,
+   "ci95_pct": [
+    4.9,
+    7.99
+   ],
+   "very_high_plus": 4,
+   "mcnemar": {
+    "b_high_to_not": 0,
+    "c_not_to_high": 60,
+    "p_exact": 1.734723475976807e-18
+   },
+   "by_month_pct": {
+    "1": 0.0,
+    "2": 19.4,
+    "12": 0.0
+   }
+  },
+  {
+   "scenario": "눈+대관령 772m",
+   "M": 1.939,
+   "moderate_plus": 664,
+   "high_plus": 75,
+   "pct": 7.84,
+   "ci95_pct": [
+    6.3,
+    9.71
+   ],
+   "very_high_plus": 11,
+   "mcnemar": {
+    "b_high_to_not": 0,
+    "c_not_to_high": 75,
+    "p_exact": 5.293955920339377e-23
+   },
+   "by_month_pct": {
+    "1": 0.0,
+    "2": 24.2,
+    "12": 0.0
+   }
+  },
+  {
+   "scenario": "눈+스키장 1,000m",
+   "M": 1.98,
+   "moderate_plus": 664,
+   "high_plus": 90,
+   "pct": 9.4,
+   "ci95_pct": [
+    7.71,
+    11.42
+   ],
+   "very_high_plus": 18,
+   "mcnemar": {
+    "b_high_to_not": 0,
+    "c_not_to_high": 90,
+    "p_exact": 1.6155871338926322e-27
+   },
+   "by_month_pct": {
+    "1": 0.0,
+    "2": 29.0,
+    "12": 0.0
+   }
+  },
+  {
+   "scenario": "눈+대청봉 1,708m",
+   "M": 2.107,
+   "moderate_plus": 719,
+   "high_plus": 109,
+   "pct": 11.39,
+   "ci95_pct": [
+    9.53,
+    13.56
+   ],
+   "very_high_plus": 28,
+   "mcnemar": {
+    "b_high_to_not": 0,
+    "c_not_to_high": 109,
+    "p_exact": 3.0814879110195774e-33
+   },
+   "by_month_pct": {
+    "1": 0.9,
+    "2": 34.2,
+    "12": 0.0
+   }
+  }
+ ],
+ "needed_raw_uvi_for_high": {
+  "보정 없음": 5.5,
+  "눈(평지)": 3.06,
+  "눈+대관령 772m": 2.84,
+  "눈+스키장 1,000m": 2.78,
+  "눈+대청봉 1,708m": 2.61
+ },
+ "raw_uvi_quantiles": {
+  "0.5": 1.6,
+  "0.75": 2.1,
+  "0.9": 2.7,
+  "0.95": 3.2,
+  "0.99": 3.9
+ },
+ "M_curve": [
+  [
+   1.0,
+   0
+  ],
+  [
+   1.05,
+   0
+  ],
+  [
+   1.1,
+   0
+  ],
+  [
+   1.15,
+   0
+  ],
+  [
+   1.2,
+   0
+  ],
+  [
+   1.25,
+   0
+  ],
+  [
+   1.3,
+   1
+  ],
+  [
+   1.35,
+   6
+  ],
+  [
+   1.4,
+   8
+  ],
+  [
+   1.45,
+   18
+  ],
+  [
+   1.5,
+   22
+  ],
+  [
+   1.55,
+   28
+  ],
+  [
+   1.6,
+   29
+  ],
+  [
+   1.65,
+   33
+  ],
+  [
+   1.7,
+   41
+  ],
+  [
+   1.75,
+   52
+  ],
+  [
+   1.8,
+   60
+  ],
+  [
+   1.85,
+   69
+  ],
+  [
+   1.9,
+   75
+  ],
+  [
+   1.95,
+   75
+  ],
+  [
+   2.0,
+   90
+  ],
+  [
+   2.05,
+   109
+  ],
+  [
+   2.1,
+   109
+  ],
+  [
+   2.15,
+   128
+  ],
+  [
+   2.2,
+   150
+  ],
+  [
+   2.25,
+   150
+  ],
+  [
+   2.3,
+   170
+  ]
+ ],
+ "M_first_high": 1.3,
+ "reflect_sensitivity": [
+  {
+   "reflect": 0.3,
+   "alt": 0,
+   "M": 1.3,
+   "high_plus": 1,
+   "pct": 0.1
+  },
+  {
+   "reflect": 0.3,
+   "alt": 1000,
+   "M": 1.43,
+   "high_plus": 11,
+   "pct": 1.15
+  },
+  {
+   "reflect": 0.5,
+   "alt": 0,
+   "M": 1.5,
+   "high_plus": 22,
+   "pct": 2.3
+  },
+  {
+   "reflect": 0.5,
+   "alt": 1000,
+   "M": 1.65,
+   "high_plus": 33,
+   "pct": 3.45
+  },
+  {
+   "reflect": 0.6,
+   "alt": 0,
+   "M": 1.6,
+   "high_plus": 29,
+   "pct": 3.03
+  },
+  {
+   "reflect": 0.6,
+   "alt": 1000,
+   "M": 1.76,
+   "high_plus": 52,
+   "pct": 5.43
+  },
+  {
+   "reflect": 0.8,
+   "alt": 0,
+   "M": 1.8,
+   "high_plus": 60,
+   "pct": 6.27
+  },
+  {
+   "reflect": 0.8,
+   "alt": 1000,
+   "M": 1.98,
+   "high_plus": 90,
+   "pct": 9.4
+  },
+  {
+   "reflect": 0.9,
+   "alt": 0,
+   "M": 1.9,
+   "high_plus": 75,
+   "pct": 7.84
+  },
+  {
+   "reflect": 0.9,
+   "alt": 1000,
+   "M": 2.09,
+   "high_plus": 109,
+   "pct": 11.39
+  }
+ ],
+ "snow_data_days": 957,
+ "snow_days": 191,
+ "real_snow": [
+  {
+   "scenario": "눈(평지)",
+   "high_plus_all": 5,
+   "pct_all": 0.52,
+   "high_plus_among_snow_days": 5,
+   "pct_among_snow_days": 2.62
+  },
+  {
+   "scenario": "눈+대관령 772m",
+   "high_plus_all": 7,
+   "pct_all": 0.73,
+   "high_plus_among_snow_days": 7,
+   "pct_among_snow_days": 3.66
+  },
+  {
+   "scenario": "눈+스키장 1,000m",
+   "high_plus_all": 10,
+   "pct_all": 1.04,
+   "high_plus_among_snow_days": 10,
+   "pct_among_snow_days": 5.24
+  },
+  {
+   "scenario": "눈+대청봉 1,708m",
+   "high_plus_all": 15,
+   "pct_all": 1.57,
+   "high_plus_among_snow_days": 15,
+   "pct_among_snow_days": 7.85
+  }
+ ],
+ "snow_day_uvi": {
+  "count": 191.0,
+  "mean": 1.67,
+  "std": 0.77,
+  "min": 0.0,
+  "25%": 1.2,
+  "50%": 1.7,
+  "75%": 2.2,
+  "max": 3.7
+ },
+ "nosnow_day_uvi": {
+  "count": 766.0,
+  "mean": 1.69,
+  "std": 0.81,
+  "min": 0.0,
+  "25%": 1.12,
+  "50%": 1.6,
+  "75%": 2.1,
+  "max": 4.3
+ },
+ "snow_vs_nosnow_mwu_p": 0.3562961338690279,
+ "by_winter_snow1000": {
+  "2016": {
+   "days": 60,
+   "high": 6
+  },
+  "2017": {
+   "days": 90,
+   "high": 8
+  },
+  "2018": {
+   "days": 90,
+   "high": 0
+  },
+  "2019": {
+   "days": 87,
+   "high": 16
+  },
+  "2020": {
+   "days": 91,
+   "high": 11
+  },
+  "2021": {
+   "days": 90,
+   "high": 18
+  },
+  "2022": {
+   "days": 89,
+   "high": 16
+  },
+  "2023": {
+   "days": 89,
+   "high": 14
+  },
+  "2024": {
+   "days": 91,
+   "high": 0
+  },
+  "2025": {
+   "days": 90,
+   "high": 0
+  },
+  "2026": {
+   "days": 90,
+   "high": 1
+  }
+ },
+ "all_stations": [
+  {
+   "station": "강릉",
+   "days": 957,
+   "base": 0,
+   "snow": 60,
+   "snow1000": 90
+  },
+  {
+   "station": "서울",
+   "days": 968,
+   "base": 21,
+   "snow": 247,
+   "snow1000": 280
+  },
+  {
+   "station": "인천",
+   "days": 729,
+   "base": 0,
+   "snow": 39,
+   "snow1000": 68
+  },
+  {
+   "station": "울릉도",
+   "days": 971,
+   "base": 0,
+   "snow": 76,
+   "snow1000": 117
+  },
+  {
+   "station": "고산(제주)",
+   "days": 970,
+   "base": 13,
+   "snow": 239,
+   "snow1000": 319
+  },
+  {
+   "station": "청주",
+   "days": 730,
+   "base": 0,
+   "snow": 34,
+   "snow1000": 67
+  },
+  {
+   "station": "안면도",
+   "days": 967,
+   "base": 1,
+   "snow": 136,
+   "snow1000": 203
+  },
+  {
+   "station": "대전",
+   "days": 731,
+   "base": 0,
+   "snow": 53,
+   "snow1000": 92
+  },
+  {
+   "station": "포항",
+   "days": 970,
+   "base": 1,
+   "snow": 142,
+   "snow1000": 218
+  },
+  {
+   "station": "대구",
+   "days": 721,
+   "base": 0,
+   "snow": 18,
+   "snow1000": 41
+  },
+  {
+   "station": "전주",
+   "days": 729,
+   "base": 0,
+   "snow": 107,
+   "snow1000": 122
+  },
+  {
+   "station": "울산",
+   "days": 729,
+   "base": 0,
+   "snow": 33,
+   "snow1000": 60
+  },
+  {
+   "station": "광주",
+   "days": 661,
+   "base": 0,
+   "snow": 51,
+   "snow1000": 88
+  },
+  {
+   "station": "부산",
+   "days": 731,
+   "base": 1,
+   "snow": 175,
+   "snow1000": 239
+  },
+  {
+   "station": "목포",
+   "days": 954,
+   "base": 8,
+   "snow": 225,
+   "snow1000": 286
+  }
+ ]
+}

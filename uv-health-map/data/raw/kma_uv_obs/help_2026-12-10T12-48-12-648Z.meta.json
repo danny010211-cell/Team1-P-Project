@@ -1,0 +1,6 @@
+{
+  "request": "https://apihub.kma.go.kr/api/typ01/url/kma_sfctm_uv.php?tm=202612091200&stn=0&help=1&authKey=<REDACTED>",
+  "status": 200,
+  "content_type": "text/plain;charset=EUC-KR",
+  "collected_at": "2026-12-10T12:48:12.648Z"
+}
