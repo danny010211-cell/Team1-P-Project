@@ -1,0 +1,1063 @@
+{
+ "generated": "2026-12-13",
+ "split_date": "2024-01-01",
+ "resid_limit": 2.0,
+ "features_weather": [
+  "일조시간",
+  "일조율",
+  "평균 운량",
+  "강수량",
+  "적설 깊이",
+  "적설 유무",
+  "평균기온",
+  "최고기온",
+  "평균 습도"
+ ],
+ "dataset": {
+  "rows_uv": 100118,
+  "rows_no_weather": 190,
+  "rows_model": 99928,
+  "stations": [
+   "13",
+   "104",
+   "105",
+   "108",
+   "112",
+   "115",
+   "131",
+   "132",
+   "133",
+   "138",
+   "143",
+   "146",
+   "152",
+   "156",
+   "159",
+   "165",
+   "185"
+  ],
+  "period": [
+   "2016-01-01",
+   "2026-12-09"
+  ],
+  "by_variable": {
+   "UV-B": 52118,
+   "UV-A": 48000
+  },
+  "by_final": {
+   "UV-A": {
+    "discordant": 1283,
+    "high": 20,
+    "low": 958,
+    "normal": 35099,
+    "undetermined": 10640
+   },
+   "UV-B": {
+    "discordant": 1612,
+    "high": 568,
+    "low": 484,
+    "normal": 38798,
+    "undetermined": 10656
+   }
+  }
+ },
+ "variables": {
+  "UV-B": {
+   "rows": 52118,
+   "rows_used": 49716,
+   "rows_dropped_missing_weather": 2402,
+   "train_rows": 33961,
+   "test_rows": 15755,
+   "train_period": [
+    "2016-01-01",
+    "2023-12-31"
+   ],
+   "test_period": [
+    "2024-01-01",
+    "2026-12-09"
+   ],
+   "base": {
+    "r2": 0.1777,
+    "mae": 0.08868,
+    "rmse": 0.22376
+   },
+   "full": {
+    "r2": 0.2906,
+    "mae": 0.05523,
+    "rmse": 0.20784
+   },
+   "with_solar": {
+    "r2": 0.3026,
+    "mae": 0.05391,
+    "rmse": 0.20618
+   },
+   "importance": [
+    {
+     "feature": "doy_cos",
+     "name": "계절(cos)",
+     "mean": 0.26161,
+     "std": 0.00226
+    },
+    {
+     "feature": "sun_hr",
+     "name": "일조시간",
+     "mean": 0.08705,
+     "std": 0.00524
+    },
+    {
+     "feature": "station",
+     "name": "관측소",
+     "mean": 0.0092,
+     "std": 0.00112
+    },
+    {
+     "feature": "sun_ratio",
+     "name": "일조율",
+     "mean": 0.00803,
+     "std": 0.00264
+    },
+    {
+     "feature": "ta_avg",
+     "name": "평균기온",
+     "mean": 0.00767,
+     "std": 0.00072
+    },
+    {
+     "feature": "cloud",
+     "name": "평균 운량",
+     "mean": 0.00206,
+     "std": 0.00088
+    },
+    {
+     "feature": "rh",
+     "name": "평균 습도",
+     "mean": 0.00102,
+     "std": 0.00024
+    },
+    {
+     "feature": "ta_max",
+     "name": "최고기온",
+     "mean": 0.00059,
+     "std": 0.00052
+    },
+    {
+     "feature": "rain",
+     "name": "강수량",
+     "mean": 0.00052,
+     "std": 0.00051
+    },
+    {
+     "feature": "snow_flag",
+     "name": "적설 유무",
+     "mean": -0.0,
+     "std": 0.0
+    },
+    {
+     "feature": "snow_cm",
+     "name": "적설 깊이",
+     "mean": -4e-05,
+     "std": 1e-05
+    },
+    {
+     "feature": "doy_sin",
+     "name": "계절(sin)",
+     "mean": -0.0001,
+     "std": 0.00057
+    }
+   ],
+   "residual_table_global_sd": {
+    "normal": {
+     "n": 15038,
+     "unexplained": 0,
+     "ratio": 0.0
+    },
+    "high": {
+     "n": 71,
+     "unexplained": 35,
+     "ratio": 0.493
+    },
+    "low": {
+     "n": 98,
+     "unexplained": 0,
+     "ratio": 0.0
+    },
+    "discordant": {
+     "n": 548,
+     "unexplained": 0,
+     "ratio": 0.0
+    }
+   },
+   "residual_sd": 0.20785,
+   "residual_table": {
+    "normal": {
+     "n": 15038,
+     "unexplained": 198,
+     "ratio": 0.0132
+    },
+    "high": {
+     "n": 71,
+     "unexplained": 56,
+     "ratio": 0.7887
+    },
+    "low": {
+     "n": 98,
+     "unexplained": 0,
+     "ratio": 0.0
+    },
+    "discordant": {
+     "n": 548,
+     "unexplained": 37,
+     "ratio": 0.0675
+    }
+   },
+   "residual_summary": {
+    "test_determined": 15755,
+    "test_anomaly_high_low": 169,
+    "anomaly_explained_ratio": 0.6686,
+    "normal_unexplained_ratio": 0.0132
+   },
+   "unexplained_by_station": [
+    {
+     "id": "165",
+     "name": "목포",
+     "anomalies": 37,
+     "unexplained": 35
+    },
+    {
+     "id": "108",
+     "name": "서울",
+     "anomalies": 16,
+     "unexplained": 16
+    },
+    {
+     "id": "138",
+     "name": "포항",
+     "anomalies": 14,
+     "unexplained": 4
+    },
+    {
+     "id": "112",
+     "name": "인천",
+     "anomalies": 20,
+     "unexplained": 1
+    },
+    {
+     "id": "159",
+     "name": "부산",
+     "anomalies": 24,
+     "unexplained": 0
+    },
+    {
+     "id": "131",
+     "name": "청주",
+     "anomalies": 11,
+     "unexplained": 0
+    },
+    {
+     "id": "152",
+     "name": "울산",
+     "anomalies": 11,
+     "unexplained": 0
+    },
+    {
+     "id": "105",
+     "name": "강릉",
+     "anomalies": 10,
+     "unexplained": 0
+    },
+    {
+     "id": "132",
+     "name": "안면도(감)",
+     "anomalies": 7,
+     "unexplained": 0
+    },
+    {
+     "id": "133",
+     "name": "대전",
+     "anomalies": 6,
+     "unexplained": 0
+    },
+    {
+     "id": "156",
+     "name": "광주",
+     "anomalies": 6,
+     "unexplained": 0
+    },
+    {
+     "id": "115",
+     "name": "울릉도독도(감)",
+     "anomalies": 4,
+     "unexplained": 0
+    },
+    {
+     "id": "13",
+     "name": "고산센터",
+     "anomalies": 3,
+     "unexplained": 0
+    }
+   ],
+   "full_excluding_165": {
+    "n": 14703,
+    "r2": 0.8139,
+    "mae": 0.04679,
+    "rmse": 0.06283
+   },
+   "base_excluding_165": {
+    "n": 14703,
+    "r2": 0.4354,
+    "mae": 0.08086,
+    "rmse": 0.10944
+   },
+   "residual_table_excluding_165": {
+    "normal": {
+     "n": 14047,
+     "unexplained": 584,
+     "ratio": 0.0416
+    },
+    "high": {
+     "n": 36,
+     "unexplained": 26,
+     "ratio": 0.7222
+    },
+    "low": {
+     "n": 96,
+     "unexplained": 1,
+     "ratio": 0.0104
+    },
+    "discordant": {
+     "n": 524,
+     "unexplained": 91,
+     "ratio": 0.1737
+    }
+   }
+  },
+  "UV-A": {
+   "rows": 48000,
+   "rows_used": 46779,
+   "rows_dropped_missing_weather": 1221,
+   "train_rows": 31024,
+   "test_rows": 15755,
+   "train_period": [
+    "2017-07-24",
+    "2023-12-31"
+   ],
+   "test_period": [
+    "2024-01-01",
+    "2026-12-09"
+   ],
+   "base": {
+    "r2": 0.2708,
+    "mae": 0.55879,
+    "rmse": 0.71055
+   },
+   "full": {
+    "r2": 0.8517,
+    "mae": 0.24239,
+    "rmse": 0.32045
+   },
+   "with_solar": {
+    "r2": 0.8988,
+    "mae": 0.19117,
+    "rmse": 0.26469
+   },
+   "importance": [
+    {
+     "feature": "sun_hr",
+     "name": "일조시간",
+     "mean": 0.77278,
+     "std": 0.01144
+    },
+    {
+     "feature": "doy_cos",
+     "name": "계절(cos)",
+     "mean": 0.47033,
+     "std": 0.00176
+    },
+    {
+     "feature": "station",
+     "name": "관측소",
+     "mean": 0.10981,
+     "std": 0.00114
+    },
+    {
+     "feature": "ta_max",
+     "name": "최고기온",
+     "mean": 0.01918,
+     "std": 0.00106
+    },
+    {
+     "feature": "cloud",
+     "name": "평균 운량",
+     "mean": 0.01361,
+     "std": 0.00082
+    },
+    {
+     "feature": "rain",
+     "name": "강수량",
+     "mean": 0.0086,
+     "std": 0.00068
+    },
+    {
+     "feature": "doy_sin",
+     "name": "계절(sin)",
+     "mean": 0.00817,
+     "std": 0.0005
+    },
+    {
+     "feature": "sun_ratio",
+     "name": "일조율",
+     "mean": 0.00514,
+     "std": 0.00067
+    },
+    {
+     "feature": "rh",
+     "name": "평균 습도",
+     "mean": 0.00349,
+     "std": 0.00032
+    },
+    {
+     "feature": "ta_avg",
+     "name": "평균기온",
+     "mean": 0.00151,
+     "std": 7e-05
+    },
+    {
+     "feature": "snow_cm",
+     "name": "적설 깊이",
+     "mean": -0.0,
+     "std": 0.0
+    },
+    {
+     "feature": "snow_flag",
+     "name": "적설 유무",
+     "mean": -0.0,
+     "std": 0.0
+    }
+   ],
+   "residual_table_global_sd": {
+    "normal": {
+     "n": 14912,
+     "unexplained": 807,
+     "ratio": 0.0541
+    },
+    "high": {
+     "n": 5,
+     "unexplained": 1,
+     "ratio": 0.2
+    },
+    "low": {
+     "n": 315,
+     "unexplained": 10,
+     "ratio": 0.0317
+    },
+    "discordant": {
+     "n": 523,
+     "unexplained": 45,
+     "ratio": 0.086
+    }
+   },
+   "residual_sd": 0.31746,
+   "residual_table": {
+    "normal": {
+     "n": 14912,
+     "unexplained": 782,
+     "ratio": 0.0524
+    },
+    "high": {
+     "n": 5,
+     "unexplained": 4,
+     "ratio": 0.8
+    },
+    "low": {
+     "n": 315,
+     "unexplained": 11,
+     "ratio": 0.0349
+    },
+    "discordant": {
+     "n": 523,
+     "unexplained": 55,
+     "ratio": 0.1052
+    }
+   },
+   "residual_summary": {
+    "test_determined": 15755,
+    "test_anomaly_high_low": 320,
+    "anomaly_explained_ratio": 0.9531,
+    "normal_unexplained_ratio": 0.0524
+   },
+   "unexplained_by_station": [
+    {
+     "id": "105",
+     "name": "강릉",
+     "anomalies": 17,
+     "unexplained": 4
+    },
+    {
+     "id": "131",
+     "name": "청주",
+     "anomalies": 30,
+     "unexplained": 3
+    },
+    {
+     "id": "133",
+     "name": "대전",
+     "anomalies": 32,
+     "unexplained": 2
+    },
+    {
+     "id": "112",
+     "name": "인천",
+     "anomalies": 27,
+     "unexplained": 2
+    },
+    {
+     "id": "143",
+     "name": "대구",
+     "anomalies": 52,
+     "unexplained": 1
+    },
+    {
+     "id": "138",
+     "name": "포항",
+     "anomalies": 30,
+     "unexplained": 1
+    },
+    {
+     "id": "146",
+     "name": "전주",
+     "anomalies": 21,
+     "unexplained": 1
+    },
+    {
+     "id": "13",
+     "name": "고산센터",
+     "anomalies": 7,
+     "unexplained": 1
+    },
+    {
+     "id": "159",
+     "name": "부산",
+     "anomalies": 45,
+     "unexplained": 0
+    },
+    {
+     "id": "152",
+     "name": "울산",
+     "anomalies": 28,
+     "unexplained": 0
+    },
+    {
+     "id": "132",
+     "name": "안면도(감)",
+     "anomalies": 15,
+     "unexplained": 0
+    },
+    {
+     "id": "165",
+     "name": "목포",
+     "anomalies": 8,
+     "unexplained": 0
+    },
+    {
+     "id": "115",
+     "name": "울릉도독도(감)",
+     "anomalies": 6,
+     "unexplained": 0
+    },
+    {
+     "id": "156",
+     "name": "광주",
+     "anomalies": 2,
+     "unexplained": 0
+    }
+   ],
+   "full_excluding_165": {
+    "n": 14703,
+    "r2": 0.8538,
+    "mae": 0.2421,
+    "rmse": 0.3217
+   },
+   "base_excluding_165": {
+    "n": 14703,
+    "r2": 0.278,
+    "mae": 0.56006,
+    "rmse": 0.71493
+   },
+   "residual_table_excluding_165": {
+    "normal": {
+     "n": 13890,
+     "unexplained": 758,
+     "ratio": 0.0546
+    },
+    "high": {
+     "n": 5,
+     "unexplained": 5,
+     "ratio": 1.0
+    },
+    "low": {
+     "n": 307,
+     "unexplained": 11,
+     "ratio": 0.0358
+    },
+    "discordant": {
+     "n": 501,
+     "unexplained": 53,
+     "ratio": 0.1058
+    }
+   }
+  }
+ },
+ "anomaly_rates": {
+  "UV-A": {
+   "monthly": {
+    "1": {
+     "n": 2957,
+     "anom": 0.0754,
+     "high": 0.0014,
+     "low": 0.0396,
+     "cand": 0.0409
+    },
+    "2": {
+     "n": 2705,
+     "anom": 0.0717,
+     "high": 0.0004,
+     "low": 0.0407,
+     "cand": 0.041
+    },
+    "3": {
+     "n": 2994,
+     "anom": 0.0655,
+     "high": 0.0,
+     "low": 0.022,
+     "cand": 0.022
+    },
+    "4": {
+     "n": 2865,
+     "anom": 0.0743,
+     "high": 0.0,
+     "low": 0.0356,
+     "cand": 0.0356
+    },
+    "5": {
+     "n": 3034,
+     "anom": 0.0735,
+     "high": 0.0,
+     "low": 0.03,
+     "cand": 0.03
+    },
+    "6": {
+     "n": 3065,
+     "anom": 0.0362,
+     "high": 0.0,
+     "low": 0.0085,
+     "cand": 0.0085
+    },
+    "7": {
+     "n": 3292,
+     "anom": 0.0358,
+     "high": 0.0006,
+     "low": 0.0128,
+     "cand": 0.0134
+    },
+    "8": {
+     "n": 3368,
+     "anom": 0.0431,
+     "high": 0.0006,
+     "low": 0.0131,
+     "cand": 0.0137
+    },
+    "9": {
+     "n": 3279,
+     "anom": 0.0299,
+     "high": 0.0,
+     "low": 0.0024,
+     "cand": 0.0024
+    },
+    "10": {
+     "n": 3415,
+     "anom": 0.0758,
+     "high": 0.0,
+     "low": 0.0372,
+     "cand": 0.0372
+    },
+    "11": {
+     "n": 3282,
+     "anom": 0.0649,
+     "high": 0.0,
+     "low": 0.0338,
+     "cand": 0.0338
+    },
+    "12": {
+     "n": 3104,
+     "anom": 0.0863,
+     "high": 0.0035,
+     "low": 0.0367,
+     "cand": 0.0403
+    }
+   },
+   "station": [
+    {
+     "id": "105",
+     "name": "강릉",
+     "n": 2562,
+     "anom": 0.0667,
+     "cand": 0.0355
+    },
+    {
+     "id": "108",
+     "name": "서울",
+     "n": 2604,
+     "anom": 0.0883,
+     "cand": 0.0134
+    },
+    {
+     "id": "112",
+     "name": "인천",
+     "n": 2384,
+     "anom": 0.0608,
+     "cand": 0.0277
+    },
+    {
+     "id": "115",
+     "name": "울릉도독도(감)",
+     "n": 2698,
+     "anom": 0.0289,
+     "cand": 0.0056
+    },
+    {
+     "id": "13",
+     "name": "고산센터",
+     "n": 2630,
+     "anom": 0.0342,
+     "cand": 0.008
+    },
+    {
+     "id": "131",
+     "name": "청주",
+     "n": 2368,
+     "anom": 0.0743,
+     "cand": 0.03
+    },
+    {
+     "id": "132",
+     "name": "안면도(감)",
+     "n": 2691,
+     "anom": 0.055,
+     "cand": 0.0175
+    },
+    {
+     "id": "133",
+     "name": "대전",
+     "n": 2379,
+     "anom": 0.0702,
+     "cand": 0.0311
+    },
+    {
+     "id": "138",
+     "name": "포항",
+     "n": 2676,
+     "anom": 0.0519,
+     "cand": 0.0299
+    },
+    {
+     "id": "143",
+     "name": "대구",
+     "n": 2366,
+     "anom": 0.0697,
+     "cand": 0.0452
+    },
+    {
+     "id": "146",
+     "name": "전주",
+     "n": 2388,
+     "anom": 0.0461,
+     "cand": 0.0226
+    },
+    {
+     "id": "152",
+     "name": "울산",
+     "n": 2366,
+     "anom": 0.0735,
+     "cand": 0.0309
+    },
+    {
+     "id": "156",
+     "name": "광주",
+     "n": 2294,
+     "anom": 0.0658,
+     "cand": 0.0357
+    },
+    {
+     "id": "159",
+     "name": "부산",
+     "n": 2389,
+     "anom": 0.0661,
+     "cand": 0.0398
+    },
+    {
+     "id": "165",
+     "name": "목포",
+     "n": 2565,
+     "anom": 0.062,
+     "cand": 0.0261
+    }
+   ],
+   "overall": 0.0605,
+   "overall_cand": 0.0262,
+   "determined": 37360
+  },
+  "UV-B": {
+   "monthly": {
+    "1": {
+     "n": 3388,
+     "anom": 0.09,
+     "high": 0.0369,
+     "low": 0.0159,
+     "cand": 0.0528
+    },
+    "2": {
+     "n": 3086,
+     "anom": 0.0622,
+     "high": 0.0165,
+     "low": 0.0084,
+     "cand": 0.025
+    },
+    "3": {
+     "n": 3427,
+     "anom": 0.0502,
+     "high": 0.0085,
+     "low": 0.007,
+     "cand": 0.0155
+    },
+    "4": {
+     "n": 3273,
+     "anom": 0.0629,
+     "high": 0.0034,
+     "low": 0.018,
+     "cand": 0.0214
+    },
+    "5": {
+     "n": 3468,
+     "anom": 0.077,
+     "high": 0.0012,
+     "low": 0.0285,
+     "cand": 0.0297
+    },
+    "6": {
+     "n": 3484,
+     "anom": 0.0499,
+     "high": 0.0032,
+     "low": 0.0098,
+     "cand": 0.0129
+    },
+    "7": {
+     "n": 3650,
+     "anom": 0.0507,
+     "high": 0.011,
+     "low": 0.0049,
+     "cand": 0.0159
+    },
+    "8": {
+     "n": 3591,
+     "anom": 0.0554,
+     "high": 0.0084,
+     "low": 0.0095,
+     "cand": 0.0178
+    },
+    "9": {
+     "n": 3488,
+     "anom": 0.0361,
+     "high": 0.0077,
+     "low": 0.0006,
+     "cand": 0.0083
+    },
+    "10": {
+     "n": 3632,
+     "anom": 0.0575,
+     "high": 0.0113,
+     "low": 0.0052,
+     "cand": 0.0165
+    },
+    "11": {
+     "n": 3488,
+     "anom": 0.0591,
+     "high": 0.0175,
+     "low": 0.0063,
+     "cand": 0.0238
+    },
+    "12": {
+     "n": 3487,
+     "anom": 0.1213,
+     "high": 0.0396,
+     "low": 0.0267,
+     "cand": 0.0662
+    }
+   },
+   "station": [
+    {
+     "id": "105",
+     "name": "강릉",
+     "n": 3162,
+     "anom": 0.0651,
+     "cand": 0.0259
+    },
+    {
+     "id": "108",
+     "name": "서울",
+     "n": 3195,
+     "anom": 0.1402,
+     "cand": 0.0826
+    },
+    {
+     "id": "112",
+     "name": "인천",
+     "n": 2384,
+     "anom": 0.0768,
+     "cand": 0.0176
+    },
+    {
+     "id": "115",
+     "name": "울릉도독도(감)",
+     "n": 3267,
+     "anom": 0.0398,
+     "cand": 0.0101
+    },
+    {
+     "id": "13",
+     "name": "고산센터",
+     "n": 3207,
+     "anom": 0.029,
+     "cand": 0.0016
+    },
+    {
+     "id": "131",
+     "name": "청주",
+     "n": 2368,
+     "anom": 0.0557,
+     "cand": 0.0148
+    },
+    {
+     "id": "132",
+     "name": "안면도(감)",
+     "n": 3270,
+     "anom": 0.0685,
+     "cand": 0.0171
+    },
+    {
+     "id": "133",
+     "name": "대전",
+     "n": 2379,
+     "anom": 0.0572,
+     "cand": 0.0151
+    },
+    {
+     "id": "138",
+     "name": "포항",
+     "n": 3280,
+     "anom": 0.0677,
+     "cand": 0.021
+    },
+    {
+     "id": "143",
+     "name": "대구",
+     "n": 2366,
+     "anom": 0.063,
+     "cand": 0.0304
+    },
+    {
+     "id": "146",
+     "name": "전주",
+     "n": 2377,
+     "anom": 0.0564,
+     "cand": 0.0416
+    },
+    {
+     "id": "152",
+     "name": "울산",
+     "n": 2366,
+     "anom": 0.0444,
+     "cand": 0.0152
+    },
+    {
+     "id": "156",
+     "name": "광주",
+     "n": 2294,
+     "anom": 0.0584,
+     "cand": 0.0131
+    },
+    {
+     "id": "159",
+     "name": "부산",
+     "n": 2389,
+     "anom": 0.0502,
+     "cand": 0.026
+    },
+    {
+     "id": "165",
+     "name": "목포",
+     "n": 3158,
+     "anom": 0.0785,
+     "cand": 0.0415
+    }
+   ],
+   "overall": 0.0643,
+   "overall_cand": 0.0254,
+   "determined": 41462
+  }
+ },
+ "kappa_z_iqr": {
+  "UV-A": {
+   "n": 37360,
+   "kappa": 0.5883,
+   "agreement": 0.9657,
+   "crosstab": {
+    "high": {
+     "high": 20,
+     "low": 0,
+     "normal": 5
+    },
+    "low": {
+     "high": 0,
+     "low": 958,
+     "normal": 115
+    },
+    "normal": {
+     "high": 52,
+     "low": 1111,
+     "normal": 35099
+    }
+   }
+  },
+  "UV-B": {
+   "n": 41462,
+   "kappa": 0.5535,
+   "agreement": 0.9611,
+   "crosstab": {
+    "high": {
+     "high": 568,
+     "low": 0,
+     "normal": 64
+    },
+    "low": {
+     "high": 0,
+     "low": 484,
+     "normal": 30
+    },
+    "normal": {
+     "high": 489,
+     "low": 1029,
+     "normal": 38798
+    }
+   }
+  }
+ },
+ "seconds": 54.0,
+ "case_seoul_20240125": {
+  "n": 248,
+  "value": 0.3062,
+  "mean": 0.11733951612903228,
+  "z": 2.9099894911374204,
+  "upper": 0.21012500000000003,
+  "final": "high"
+ }
+}
