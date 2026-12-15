@@ -92,6 +92,12 @@ DISEASES = {
     "C44": {"name": "기타 피부암(기저·편평세포암 등)", "sickType": "1"},
     "H25": {"name": "노년백내장", "sickType": "1"},
     "H110": {"name": "군날개(익상편)", "sickType": "2"},
+    "L56": {"name": "자외선에 의한 기타 급성 피부변화(광독성·광알레르기 반응 등)", "sickType": "1"},
+    "D04": {"name": "피부의 제자리암종(보웬병 등)", "sickType": "1"},
+    "L811": {"name": "기미", "sickType": "2"},
+    "L812": {"name": "주근깨", "sickType": "2"},
+    "H111": {"name": "결막 변성 및 침착물(검열반 등)", "sickType": "2"},
+    "L930": {"name": "원반모양홍반루푸스", "sickType": "2"},
 }
 
 # 실제 관측 자료 (data/uv_obs_daily.csv, tools/build_obs_daily.py 로 생성)
@@ -197,31 +203,53 @@ def uv_issue_candidates():
 
 
 def fetch_uv(area_no):
+    """자외선지수 예보. 화면의 기준값은 '오늘 예보 최대'(오늘 하루 중 가장 높은 예보값).
+    18시 발표에는 오늘 낮 시간이 없어 오늘 최대가 0으로 보이므로, 오늘 낮(12시)이 담긴
+    이전 발표(오늘 06시)까지 함께 받아 합친다. 같은 시각은 최신 발표값을 쓴다."""
+    def raw(issued):
+        def get():
+            body = call_api(UV_URL, {"pageNo": 1, "numOfRows": 10, "dataType": "JSON",
+                                     "areaNo": area_no, "time": issued.strftime("%Y%m%d%H")})
+            items = items_of(body)
+            return items[0] if items else None
+        return cached(f"uvraw:{area_no}:{issued:%Y%m%d%H}", 6 * 3600, get)
+
     def load():
         last_err = None
+        noon = now_kst().strftime("%Y-%m-%dT12:00")
+        got = []  # [(발표시각, 시간별 값)] 최신 발표부터
         for issued in uv_issue_candidates():
             try:
-                body = call_api(UV_URL, {"pageNo": 1, "numOfRows": 10, "dataType": "JSON",
-                                         "areaNo": area_no, "time": issued.strftime("%Y%m%d%H")})
+                item = raw(issued)
             except ApiError as e:
                 last_err = e
                 continue
-            items = items_of(body)
-            if not items:
+            if not item:
                 continue
-            return parse_uv(items[0], issued)
-        raise last_err or ApiError("99", "자외선지수 자료 없음")
+            got.append((issued, uv_slots(item, issued)))
+            if any(s["time"] == noon for _, sl in got for s in sl):
+                break
+        if not got:
+            raise last_err or ApiError("99", "자외선지수 자료 없음")
+        merged = {}
+        for _, sl in reversed(got):  # 오래된 발표부터 덮어써서 같은 시각은 최신값
+            merged.update({s["time"]: s for s in sl})
+        today_from = next((i for i, sl in reversed(got) if any(s["time"] == noon for s in sl)), got[0][0])
+        return parse_uv(sorted(merged.values(), key=lambda s: s["time"]), got[0][0], today_from)
 
     return cached(f"uv:{area_no}", 1800, load)
 
 
-def parse_uv(item, issued):
+def uv_slots(item, issued):
     slots = []
     for k, v in item.items():
         if k.startswith("h") and k[1:].isdigit() and v not in ("", None):
             t = issued + timedelta(hours=int(k[1:]))
             slots.append({"time": t.strftime("%Y-%m-%dT%H:00"), "uvi": int(float(v))})
-    slots.sort(key=lambda s: s["time"])
+    return slots
+
+
+def parse_uv(slots, issued, today_from=None):
     today = now_kst().strftime("%Y-%m-%d")
     tomorrow = (now_kst() + timedelta(days=1)).strftime("%Y-%m-%d")
 
@@ -231,6 +259,7 @@ def parse_uv(item, issued):
 
     return {
         "issued": issued.strftime("%Y-%m-%dT%H:00"),
+        "todayIssued": (today_from or issued).strftime("%Y-%m-%dT%H:00"),
         "slots": slots,
         "todayMax": day_max(today),
         "tomorrowMax": day_max(tomorrow),
@@ -268,7 +297,8 @@ def region_summary(region):
             out["fallbackFrom"] = src["name"]
         else:
             record_history(os.path.join(ROOT, "data", "uv_history.csv"), region["areaNo"],
-                           out["targetDay"], out["absolute"]["uvi"], uv["issued"])
+                           out["targetDay"], out["absolute"]["uvi"],
+                           uv["todayIssued"] if out["targetDay"] == uv["todayIssued"][:10] else uv["issued"])
         return out
     raise last
 

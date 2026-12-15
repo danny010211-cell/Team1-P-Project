@@ -23,6 +23,7 @@ body {
   font-family: "Pretendard", -apple-system, "Malgun Gothic", sans-serif;
   background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.55;
   display: flex; flex-direction: column;
+  word-break: keep-all; overflow-wrap: break-word; /* 한글 단어가 중간에서 끊기지 않게 */
 }
 h1, h3 { margin: 0; }
 button { font: inherit; cursor: pointer; }
@@ -140,6 +141,8 @@ button { font: inherit; cursor: pointer; }
 .hours .h { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; font-size: 10px; color: var(--ink-3); }
 .hours .h i { display: block; width: 100%; border-radius: 4px 4px 0 0; min-height: 2px; }
 .hours .h span.v { font-weight: 700; color: var(--ink); font-size: 11px; }
+.hours .h span.t, .hours .h span.d { white-space: nowrap; line-height: 1.3; }
+.hours .h span.d { font-weight: 700; color: var(--ink-2); }
 .hours .day-sep { border-left: 1px dashed var(--line); }
 .hours-cap { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-3); margin-top: 6px; }
 
@@ -151,6 +154,9 @@ button { font: inherit; cursor: pointer; }
 .chips button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 7px 12px; font-weight: 600; color: var(--ink-2); }
 .chips button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .chips.small button { padding: 5px 10px; font-size: 12px; }
+#dzChips { flex-direction: column; gap: 6px; }
+.dz-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.dz-gname { flex: 0 0 100%; margin-top: 2px; font-size: 11.5px; font-weight: 700; color: var(--ink-3); }
 .row { margin-top: 12px; font-size: 13px; color: var(--ink-2); }
 select { font: inherit; padding: 4px 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
 .env-toggles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
@@ -403,7 +409,7 @@ table.params td:first-child { white-space: nowrap; font-weight: 600; }
 .ano-facts { margin: 12px 0 6px; padding-left: 1.1em; font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
 .ano-facts li { margin-bottom: 3px; }
 /* 평소 범위 막대 */
-.ng { margin: 26px 2px 4px; }
+.ng { margin: 48px 2px 4px; }
 .ng-track { position: relative; height: 14px; border-radius: 999px; background: #e9eef4; }
 .ng-ok { position: absolute; top: 0; bottom: 0; background: #cfe8d6; border-radius: 999px; }
 .ng-mid { position: absolute; top: 0; bottom: 0; background: #8fcca1; border-radius: 999px; }

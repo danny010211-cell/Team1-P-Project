@@ -262,7 +262,9 @@ function renderPlace() {
   const isPoint = state.point && (Math.abs(state.point.lat - r.lat) > 0.01 || Math.abs(state.point.lon - r.lon) > 0.01);
   $("#placeName").textContent = isPoint ? `${r.full} 내 선택 지점` : r.full;
   const day = s.targetDay === todayStr() ? "오늘" : "내일";
-  $("#placeSub").innerHTML = `${day}(${s.targetDay.slice(5).replace("-", "/")}) 기준 · 자외선 발표 ${s.uv.issued.slice(5, 13).replace("T", " ").replace("-", "/")}시` +
+  const hh = (iso) => iso.slice(5, 13).replace("T", " ").replace("-", "/") + "시";
+  const from = s.uv.todayIssued && s.uv.todayIssued !== s.uv.issued && day === "오늘" ? ` (오늘 최대는 ${hh(s.uv.todayIssued)} 발표)` : "";
+  $("#placeSub").innerHTML = `${day}(${s.targetDay.slice(5).replace("-", "/")}) 예보 최대 기준 · 자외선 발표 ${hh(s.uv.issued)}${from}` +
     (s.fallbackFrom ? `<br><span class="badge">기상청 결측 → 인접 ${esc(s.fallbackFrom)} 자료로 대체</span>` : "") +
     (s.kmaRegion && !s.fallbackFrom ? `<br><span class="badge">자외선지수: 기상청 ${esc(s.kmaRegion)} 발표값</span>` : "");
   if (state.address?.text) $("#placeSub").innerHTML += `<div class="place-addr">📍 ${esc(state.address.text)} <small>(디지털트윈국토)</small></div>`;
@@ -347,19 +349,19 @@ function renderEnv() {
   const lv = levelOf(v);
   $("#absCard").innerHTML = `
     <span class="bar" style="background:${lv.color}"></span>
-    <div class="lbl">① 절대 위험도</div>
+    <div class="lbl">① 절대 위험도 <small>${s.targetDay === todayStr() ? "오늘" : "내일"} 예보 최대</small></div>
     <div class="big">${v}<small>/ 11+</small></div>
     <span class="chip" style="background:${lv.color}">${lv.key}</span>
     <div class="sub">${esc(lv.now)}</div>`;
 
   const a = s.anomaly;
   if (!a) {
-    $("#anoCard").innerHTML = `<div class="lbl">② 예년 같은 시기와 비교</div><div class="sub">비교할 관측 자료 없음</div>`;
+    $("#anoCard").innerHTML = `<div class="lbl">② 평년 대비</div><div class="sub">비교할 관측 자료 없음</div>`;
     $("#anoDetail").innerHTML = "";
   } else if (a.final === "undetermined") {
     $("#anoCard").innerHTML = `
       <span class="bar" style="background:${OBS_TONE.undetermined}"></span>
-      <div class="lbl">② 예년 같은 시기와 비교</div>
+      <div class="lbl">② 평년 대비</div>
       <div class="big plain" style="color:#6b737c">${PLAIN.undetermined.word}</div>
       <div class="sub">${esc(a.reason)}</div>`;
     $("#anoDetail").innerHTML = `<p class="ano-say">${PLAIN.undetermined.emoji} 비교할 과거 자료가 부족해 판단을 미뤘어요. <small>${esc(a.reason)}</small></p>
@@ -372,16 +374,16 @@ function renderEnv() {
     const md = (iso) => `${+iso.slice(5, 7)}월 ${+iso.slice(8, 10)}일`;
     $("#anoCard").innerHTML = `
       <span class="bar" style="background:${tone}"></span>
-      <div class="lbl">② 예년 같은 시기와 비교 <span class="badge ok">실측 기준</span></div>
+      <div class="lbl">② 평년 대비 <span class="badge ok">실측 기준</span></div>
       <div class="big plain" style="color:${plainTone(a.final)}">${pl.word}</div>
-      <div class="sub">오늘 예보 <b>${v}</b> · 지난 ${n.years}년 같은 시기 평균 <b>${n.mean}</b> (${signed(a.diff)})</div>`;
+      <div class="sub">오늘 예보 최대 <b>${v}</b> · 평년 <b>${(+n.mean).toFixed(1)}</b> (차이 <b>${signed(a.diff)}</b>)<br><small>평년 = 지난 ${n.years}년 같은 시기 실제 관측 평균</small></div>`;
     $("#anoDetail").innerHTML = `
-      <p class="ano-say">${pl.emoji} <b>${esc(s.region.name)}</b>의 오늘 자외선지수 예보 <b>${v}</b>은(는)
-        지난 ${n.years}년 같은 시기(${md(s.targetDay)} 앞뒤 ${a.window}일) 실제 관측 <b>${n.n}일</b>과 비교하면 <b style="color:${plainTone(a.final)}">${pl.word}</b>.
+      <p class="ano-say">${pl.emoji} <b>${esc(s.region.name)}</b>의 오늘 자외선지수 예보 최대 <b>${v}</b>은(는)
+        평년(지난 ${n.years}년 같은 시기 ${md(s.targetDay)} 앞뒤 ${a.window}일, 실제 관측 <b>${n.n}일</b> 평균 <b>${(+n.mean).toFixed(1)}</b>)과의 차이가 <b>${signed(a.diff)}</b>로, <b style="color:${plainTone(a.final)}">${pl.word}</b>.
         ${a.final === "normal" || a.final === "discordant" ? "" : `과거 ${n.n}일 중 <b>${a.final === "high" ? Math.max(1, 100 - below) : Math.max(1, below)}%</b>만 이보다 ${a.final === "high" ? "높았어요" : "낮았어요"}.`}</p>
       ${normalGauge({ value: v, mean: n.mean, q1: n.q1, q3: n.q3, lower: n.lower, upper: n.upper, d: 1 })}
       <ul class="ano-facts">
-        <li>지난 몇 년 같은 시기의 <b>정상 범위</b>를 벗어나면 "이례적"이라고 봐요. 범위 안이면 예년 수준인 날이에요.</li>
+        <li>지난 몇 년 같은 시기의 <b>정상 범위</b>를 벗어나면 "이례적"이라고 봐요. 범위 안이면 평년과 비슷한 날이에요.</li>
         <li>${a.final === "discordant" ? "두 가지 통계 방법의 결론이 서로 달라 한쪽으로 판단하지 않았어요." : "두 가지 통계 방법(Z-score, IQR)이 같은 결론을 낼 때만 '높음·낮음'으로 판단해요."}</li>
         <li>이 결과는 <b>평소와 다른지</b>만 알려줘요. 건강에 얼마나 해로운지는 ① 절대 위험도를 보세요.</li>
       </ul>
@@ -405,9 +407,9 @@ function renderEnv() {
 // 이상 탐지 결과를 일반 사용자 말로
 const plainTone = (k) => (k === "normal" ? "#2e7d4f" : k === "undetermined" ? "#6b737c" : OBS_TONE[k]);
 const PLAIN = {
-  normal: { word: "예년 수준이에요", short: "예년 수준", emoji: "🙂" },
-  high: { word: "예년보다 이례적으로 높아요", short: "높음", emoji: "🔺" },
-  low: { word: "예년보다 이례적으로 낮아요", short: "낮음", emoji: "🔻" },
+  normal: { word: "평년과 비슷해요", short: "평년 수준", emoji: "🙂" },
+  high: { word: "평년보다 이례적으로 높아요", short: "높음", emoji: "🔺" },
+  low: { word: "평년보다 이례적으로 낮아요", short: "낮음", emoji: "🔻" },
   discordant: { word: "판단이 엇갈려요", short: "애매", emoji: "🤔" },
   undetermined: { word: "아직 판단할 수 없어요", short: "보류", emoji: "⏸️" },
 };
@@ -444,15 +446,16 @@ function renderHourly() {
   const bars = slots.map((s) => {
     const day = s.time.slice(0, 10);
     const sep = prevDay && prevDay !== day ? " day-sep" : "";
+    const tag = prevDay !== day ? (day === todayStr() ? "오늘" : "내일") : "";
     prevDay = day;
     const lv = levelOf(s.uvi);
     return `<div class="h${sep}" title="${s.time.replace("T", " ")} · ${s.uvi} (${lv.key})">
       <span class="v">${s.uvi}</span>
       <i style="height:${(s.uvi / max) * 85 + 2}%;background:${lv.color}"></i>
-      <span>${day === todayStr() ? "" : "내일 "}${+s.time.slice(11, 13)}시</span></div>`;
+      <span class="t">${+s.time.slice(11, 13)}시</span><span class="d">${tag || "&nbsp;"}</span></div>`;
   }).join("");
   $("#hourly").innerHTML = `<div class="hours">${bars}</div>
-    <div class="hours-cap"><span>3시간 간격 · 기상청 생활기상지수</span><span>내일 최대 ${state.selected.uv.tomorrowMax ?? "-"}</span></div>`;
+    <div class="hours-cap"><span>3시간 간격 · 기상청 생활기상지수</span><span>오늘 최대 ${state.selected.uv.todayMax ?? "-"} · 내일 최대 ${state.selected.uv.tomorrowMax ?? "-"}</span></div>`;
 }
 
 function renderSnow() {
@@ -910,7 +913,9 @@ function initHealth() {
     state.levelView = +b.dataset.i;
     renderLevelCard();
   });
-  $("#dzChips").innerHTML = Object.entries(DISEASE_INFO).map(([c, d]) => `<button data-c="${c}">${d.short}</button>`).join("");
+  const groups = [...new Set(Object.values(DISEASE_INFO).map((d) => d.group))];
+  $("#dzChips").innerHTML = groups.map((g) => `<div class="dz-group"><span class="dz-gname">${esc(g)}</span>${
+    Object.entries(DISEASE_INFO).filter(([, d]) => d.group === g).map(([c, d]) => `<button data-c="${c}">${esc(d.short)}</button>`).join("")}</div>`).join("");
   $("#dzChips").addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
