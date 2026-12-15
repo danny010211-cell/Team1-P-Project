@@ -1149,9 +1149,8 @@ async function loadObsWeather(station, date) {
     <p class="src">구름이 많거나 비·눈이 온 날은 자외선이 평소보다 낮게, 맑은 날이나 눈이 쌓인 날은 높게 관측될 수 있습니다. 출처: ${esc(w.source)}</p>`;
 }
 
-// ------------------------------------------------------------------ 추가 연동: 주소·해의 시각·중기예보·산악기상·산불
+// ------------------------------------------------------------------ 추가 연동: 주소·해의 시각·산악기상·산불
 async function loadExtras(lat, lon) {
-  const areaNo = state.selected?.region?.areaNo;
   state.address = null;
   api(`/api/address?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`)
     .then((a) => { if (state.point?.lat === lat && state.point?.lon === lon) { state.address = a; renderPlace(); } })
@@ -1159,12 +1158,6 @@ async function loadExtras(lat, lon) {
   $("#sunCard").innerHTML = '<h3>오늘 해의 시각</h3><div class="loading">불러오는 중…</div>';
   api(`/api/sun?lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`).then(renderSun)
     .catch((e) => { $("#sunCard").innerHTML = `<h3>오늘 해의 시각</h3><p class="err-msg">${esc(e.message)}</p>`; });
-  if (areaNo && areaNo !== state.midArea) {
-    state.midArea = areaNo;
-    $("#midCard").innerHTML = '<h3>5~10일 뒤 날씨 전망</h3><div class="loading">불러오는 중…</div>';
-    api(`/api/midterm?areaNo=${areaNo}`).then((m) => { if (state.midArea === areaNo) renderMid(m); })
-      .catch((e) => { $("#midCard").innerHTML = `<h3>5~10일 뒤 날씨 전망</h3><p class="err-msg">${esc(e.message)}</p>`; });
-  }
   renderFire();
   renderSea();
   renderFarm();
@@ -1178,19 +1171,6 @@ function renderSun(s) {
       <div>일몰<b>${s.sunset || "–"}</b></div>
     </div>
     <p class="src">해가 가장 높이 뜨는 <b>남중 시각</b> 앞뒤로 자외선이 가장 강합니다. 위 시간대별 예보와 함께 보세요. 출처: ${esc(s.source)}</p>`;
-}
-
-function renderMid(m) {
-  const wd = "일월화수목금토";
-  const icon = (t) => (!t ? "" : t.includes("비") || t.includes("눈") || t.includes("소나기") ? "🌧" : t.includes("흐림") ? "☁️" : t.includes("구름") ? "⛅" : "☀️");
-  $("#midCard").innerHTML = `<h3>5~10일 뒤 날씨 전망</h3>
-    <div class="mid-list">${m.days.map((d) => {
-      const day = wd[new Date(d.date + "T00:00:00Z").getUTCDay()];
-      return `<div class="${d.holiday || day === "일" ? "hol" : ""}" title="${esc(d.holiday || "")}">
-        <b>${d.date.slice(5).replace("-", "/")}(${day})</b>${icon(d.wfPm || d.wfAm)} ${esc(d.wfPm || d.wfAm || "")}<br>
-        ${d.taMin ?? "–"}° / ${d.taMax ?? "–"}°<br>비 ${Math.max(d.rnAm ?? 0, d.rnPm ?? 0)}%${d.holiday ? `<br><small>${esc(d.holiday)}</small>` : ""}</div>`;
-    }).join("")}</div>
-    <p class="src">맑은 날이 이어지는 주말·공휴일 야외활동은 자외선 대비를 미리 계획하세요. 기온 기준: ${esc(m.tempPoint)} · ${m.issued.replace("T", " ")} 발표. 출처: ${esc(m.source)}</p>`;
 }
 
 async function loadMtWx(m) {
@@ -1301,22 +1281,6 @@ async function loadFarm(code) {
   }
 }
 
-// ------------------------------------------------------------------ ③ 건강: 성인 만성질환 유병률 (질병관리청 국민건강영양조사)
-async function renderChronic() {
-  const card = $("#chronicCard");
-  try {
-    const k = await api("/api/knhanes");
-    if (!k.items.length) { card.hidden = true; return; }
-    card.innerHTML = `<h3>성인 만성질환 유병률 <small class="h-sub">${esc(k.items[0].year)}년</small></h3>
-      <div class="dz-sum">${k.items.map((x) => `<div><div class="k">${esc(x.name)}</div><div class="n">${x.all ?? "–"}<small>%</small></div>
-        <div class="k">남 ${x.male ?? "–"} · 여 ${x.female ?? "–"}</div></div>`).join("")}</div>
-      <p class="src">우리나라 성인 열 명 중 두세 명이 고혈압·고콜레스테롤혈증을 가지고 있고, 이런 만성질환 관리에는 꾸준한 신체활동이 권장됩니다(WHO 신체활동 지침). 자외선이 강한 한낮을 피해 아침·저녁에 걷고, 낮에 나갈 때는 모자·차단제를 챙기세요.</p>
-      <p class="src">이 통계는 자외선과 이 질환들의 관련을 보여 주는 자료가 아닙니다. 출처: ${esc(k.source)}</p>`;
-  } catch (e) {
-    card.hidden = true;
-  }
-}
-
 // ------------------------------------------------------------------ ① 자료 상태 점검: 생활안전지도 자외선지수 최신 발표 시각
 async function renderDataStatus() {
   const box = $("#dataStatusBody");
@@ -1351,7 +1315,6 @@ document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () 
   [initAge, initDose, initActivity, initHealth, () => setAgeGroup(state.ageGroup), initObs].forEach((fn) => {
     try { fn(); } catch (e) { console.error("초기화 실패:", fn.name, e); }
   });
-  renderChronic();
   $("#uvTypes").innerHTML = `<details class="more inner" open><summary>자외선 A·B란?</summary><dl>${UV_TYPES.map((t) =>
     `<dt>${t.k} <small>${t.nm}</small></dt><dd>${esc(t.d)}</dd>`).join("")}</dl>
     <p class="src">출처: ${esc(WHO_GUIDE_NAME)} · 질병관리청 국가건강정보포털</p></details>`;
