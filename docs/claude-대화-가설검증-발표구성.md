@@ -5,7 +5,7 @@
 - 원본 채팅: claude.ai 채팅 (팀원 계정)
 - 대상 사이트: [자외선 건강지도](https://team1-p-project.onrender.com/)
 - 주의: 아래 수치는 대화 당시 사이트 API 데이터로 계산한 값입니다. 정식 검정 전 결과도 섞여 있으니 발표에 쓰기 전에 다시 확인하세요.
-- 대화 중 언급된 `hypotheses.py`, `anomaly.py`는 채팅 첨부 파일이라 이 문서에는 포함되지 않았습니다.
+- 대화 중 언급된 스크립트는 [`analysis/hypotheses.py`](../analysis/hypotheses.py)와 [`analysis/anomaly.py`](../analysis/anomaly.py)에 있습니다. `analysis` 폴더에서 `python hypotheses.py uv.csv health.csv`로 실행합니다.
 
 ## 목차
 
