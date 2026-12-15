@@ -1304,9 +1304,21 @@ async function renderDataStatus() {
 }
 
 // ------------------------------------------------------------------ 탭
+// 탭을 누르면 그 탭 내용의 맨 위(고정된 탭 버튼 바로 아래)로 이동.
+// 넓은 화면은 오른쪽 패널이, 좁은 화면(모바일)은 페이지 전체가 스크롤되므로 둘 다 처리한다.
+function scrollToPaneTop(pane) {
+  const nav = document.querySelector(".tabs");
+  const space = parseFloat(getComputedStyle(nav).marginBottom) || 0;
+  const gap = pane.getBoundingClientRect().top - nav.getBoundingClientRect().bottom - space;
+  if (gap >= 0) return;   // 이미 맨 위가 보이는 상태
+  const panel = $("#panel");
+  if (getComputedStyle(panel).overflowY !== "visible" && panel.scrollHeight > panel.clientHeight) panel.scrollTop += gap;
+  else window.scrollBy(0, gap);
+}
 document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
   document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === t));
   document.querySelectorAll(".tabpane").forEach((p) => p.classList.toggle("on", p.id === "tab-" + t.dataset.tab));
+  scrollToPaneTop($("#tab-" + t.dataset.tab));
 }));
 
 // ------------------------------------------------------------------ 시작
@@ -1315,7 +1327,7 @@ document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () 
   [initAge, initDose, initActivity, initHealth, () => setAgeGroup(state.ageGroup), initObs].forEach((fn) => {
     try { fn(); } catch (e) { console.error("초기화 실패:", fn.name, e); }
   });
-  $("#uvTypes").innerHTML = `<details class="more inner" open><summary>자외선 A·B란?</summary><dl>${UV_TYPES.map((t) =>
+  $("#uvTypes").innerHTML = `<details class="more inner"><summary>자외선 A·B란?</summary><dl>${UV_TYPES.map((t) =>
     `<dt>${t.k} <small>${t.nm}</small></dt><dd>${esc(t.d)}</dd>`).join("")}</dl>
     <p class="src">출처: ${esc(WHO_GUIDE_NAME)} · 질병관리청 국가건강정보포털</p></details>`;
   try {
