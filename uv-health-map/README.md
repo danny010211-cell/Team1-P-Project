@@ -2,7 +2,7 @@
 
 가천대학교 의료산업경영학과 팀 프로젝트. 전국 지도를 메인 화면으로 두고, 옆 패널의 탭 4개로 자외선 위험과 건강 정보를 보여 주는 웹사이트입니다.
 
-- 배포 주소: https://team1-p-project.onrender.com/
+- 배포 주소: https://team1-p-project.onrender.com/ (QR 코드: [`docs/qr/`](../docs/qr/))
 - 코드: https://github.com/danny010211-cell/Team1-P-Project/tree/doyoung_feature/uv-health-map
 - **업그레이드 버전**(`uv-health-upgrade` 브랜치): 위 사이트의 화면·기능을 그대로 두고, 기상청 API허브 **실제 자외선 관측 자료(2016~2026)**로 이상 탐지를 바꿨습니다. 아래 "업그레이드 내용" 참고.
 
