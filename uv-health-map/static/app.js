@@ -319,22 +319,45 @@ function renderTodayWx() {
   if (hi != null && lo != null && hi - lo >= 10) tips.push("🧥 일교차가 커요, 겉옷을 하나 더");
   if (now.wind != null && now.wind >= 7) tips.push("💨 바람이 강해 더 춥게 느껴질 수 있어요");
   if (w.snow?.likelyOnGround) tips.push("❄️ 눈길 미끄럼 주의, 눈에 반사된 자외선도 조심");
-  const uvi = s.absolute?.uvi;
-  if (uvi != null) {
-    const lv = levelOf(uvi);
-    tips.push(uvi >= 3 ? `🧴 자외선 ${lv.key}: 모자·선글라스·차단제` : `🌤️ 자외선 ${lv.key}: 오래 밖에 있으면 차단제`);
-  }
   box.innerHTML = `
-    <div class="tw-head"><b>오늘의 날씨</b><span>${esc(s.region.name)}${now.time ? ` · ${now.time} 예보` : ""}</span></div>
+    <div class="tw-head"><b>오늘의 날씨 · 자외선</b><span>${esc(s.region.name)}${now.time ? ` · ${now.time} 예보` : ""}</span></div>
     <div class="tw-main">
       <span class="tw-ico" aria-hidden="true">${skyIcon(sky, pty)}</span>
       <span class="tw-tmp">${now.tmp != null ? Math.round(now.tmp) : "–"}<small>°</small></span>
       <span class="tw-meta">${esc(sky || "-")}${wet ? " · " + esc(pty) : ""}<br>
         최고 ${hi != null ? Math.round(hi) + "°" : "–"} · 최저 ${lo != null ? Math.round(lo) + "°" : "–"}</span>
     </div>
+    ${todayUvHtml(s)}
     <p class="tw-line">${line}</p>
     ${tips.length ? `<ul class="tw-tips">${tips.map((t) => `<li>${t}</li>`).join("")}</ul>` : ""}
-    <div class="tw-src">기상청 단기예보 · 옷차림은 흔히 쓰는 기온별 기준을 참고한 안내</div>`;
+    <div class="tw-src">기상청 단기예보·자외선지수 예보 · 옷차림은 흔히 쓰는 기온별 기준을 참고한 안내</div>`;
+}
+// 오늘의 자외선 예보 (기상청 자외선지수 예보, 3시간 간격)
+function todayUvHtml(s) {
+  const uv = s.uv || {};
+  const max = uv.todayMax;
+  if (max == null) return "";
+  const lv = levelOf(max);
+  const today = todayStr();
+  const slots = (uv.slots || []).filter((x) => x.time.slice(0, 10) === today && x.uvi != null);
+  const hour = (t) => +t.slice(11, 13);
+  let when = "";
+  const strong = slots.filter((x) => x.uvi >= 3);
+  if (strong.length) {
+    when = strong.length === 1 ? `강한 때 ${hour(strong[0].time)}시 전후` : `강한 시간 ${hour(strong[0].time)}~${hour(strong[strong.length - 1].time)}시`;
+  } else {
+    const peak = slots.find((x) => x.uvi === max);
+    if (peak && max > 0) when = `가장 강한 때 ${hour(peak.time)}시 전후`;
+  }
+  const tip = max >= 8 ? "한낮 외출은 피하고, 모자·선글라스·차단제 꼭 챙기세요"
+    : max >= 6 ? "한낮엔 그늘로, 모자·선글라스·차단제를 챙기세요"
+    : max >= 3 ? "2시간 넘게 밖에 있으면 차단제를 바르세요"
+    : "대부분 안전해요. 눈·물가에선 반사광에 선글라스";
+  const tmr = uv.tomorrowMax;
+  return `<div class="tw-uv">
+      <span class="tw-uv-badge" style="background:${lv.color}">☀️ ${max}</span>
+      <span class="tw-uv-txt"><b>자외선 ${esc(lv.key)}</b>${when ? " · " + when : ""}${tmr != null ? ` · 내일 ${tmr} ${esc(levelOf(tmr).key)}` : ""}<br>${tip}</span>
+    </div>`;
 }
 
 function todayStr() {
