@@ -1,0 +1,131 @@
+﻿{
+    "year":  2025,
+    "code":  "L55",
+    "name":  "일광화상",
+    "regions":  [
+                    {
+                        "areaNo":  "1100000000",
+                        "name":  "서울",
+                        "patients":  3542,
+                        "population":  9299548,
+                        "per100k":  38.1
+                    },
+                    {
+                        "areaNo":  "2600000000",
+                        "name":  "부산",
+                        "patients":  1056,
+                        "population":  3241600,
+                        "per100k":  32.6
+                    },
+                    {
+                        "areaNo":  "2700000000",
+                        "name":  "대구",
+                        "patients":  550,
+                        "population":  2353032,
+                        "per100k":  23.4
+                    },
+                    {
+                        "areaNo":  "2800000000",
+                        "name":  "인천",
+                        "patients":  902,
+                        "population":  3051961,
+                        "per100k":  29.6
+                    },
+                    {
+                        "areaNo":  "2900000000",
+                        "name":  "광주",
+                        "patients":  282,
+                        "population":  1392013,
+                        "per100k":  20.3
+                    },
+                    {
+                        "areaNo":  "3000000000",
+                        "name":  "대전",
+                        "patients":  310,
+                        "population":  1440729,
+                        "per100k":  21.5
+                    },
+                    {
+                        "areaNo":  "3100000000",
+                        "name":  "울산",
+                        "patients":  253,
+                        "population":  1091948,
+                        "per100k":  23.2
+                    },
+                    {
+                        "areaNo":  "3611000000",
+                        "name":  "세종",
+                        "patients":  91,
+                        "population":  391965,
+                        "per100k":  23.2
+                    },
+                    {
+                        "areaNo":  "4100000000",
+                        "name":  "경기",
+                        "patients":  4111,
+                        "population":  13730135,
+                        "per100k":  29.9
+                    },
+                    {
+                        "areaNo":  "5100000000",
+                        "name":  "강원",
+                        "patients":  337,
+                        "population":  1508500,
+                        "per100k":  22.3
+                    },
+                    {
+                        "areaNo":  "4300000000",
+                        "name":  "충북",
+                        "patients":  253,
+                        "population":  1596502,
+                        "per100k":  15.8
+                    },
+                    {
+                        "areaNo":  "4400000000",
+                        "name":  "충남",
+                        "patients":  442,
+                        "population":  2136753,
+                        "per100k":  20.7
+                    },
+                    {
+                        "areaNo":  "5200000000",
+                        "name":  "전북",
+                        "patients":  358,
+                        "population":  1724856,
+                        "per100k":  20.8
+                    },
+                    {
+                        "areaNo":  "4600000000",
+                        "name":  "전남",
+                        "patients":  274,
+                        "population":  1779135,
+                        "per100k":  15.4
+                    },
+                    {
+                        "areaNo":  "4700000000",
+                        "name":  "경북",
+                        "patients":  527,
+                        "population":  2506526,
+                        "per100k":  21.0
+                    },
+                    {
+                        "areaNo":  "4800000000",
+                        "name":  "경남",
+                        "patients":  851,
+                        "population":  3207383,
+                        "per100k":  26.5
+                    },
+                    {
+                        "areaNo":  "5000000000",
+                        "name":  "제주",
+                        "patients":  594,
+                        "population":  664792,
+                        "per100k":  89.4
+                    }
+                ],
+    "popSource":  "행정안전부 주민등록인구 2025.12",
+    "national":  {
+                     "patients":  14733,
+                     "per100k":  28.8
+                 }
+}
