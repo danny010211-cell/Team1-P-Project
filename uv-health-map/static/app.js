@@ -1,6 +1,19 @@
 // 자외선 건강지도 - 화면 로직
 const $ = (s) => document.querySelector(s);
+const f1 = (v) => (v == null || isNaN(+v) ? "-" : (+v).toFixed(1));
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+// 한국어 조사 고르기: josa("2", "은는") → "2는", josa("0.0", "으로") → "0.0으로"
+function josa(word, pair) {
+  const w = String(word).replace(/[\s)\]%+]+$/, "");
+  const last = w.slice(-1);
+  let jong = 0; // 0 받침 없음, 1 받침 있음, 2 ㄹ받침
+  if (/[0-9]/.test(last)) jong = { 0: 1, 1: 2, 2: 0, 3: 1, 4: 0, 5: 0, 6: 1, 7: 2, 8: 2, 9: 0 }[last];
+  else if (/[가-힣]/.test(last)) { const j = (last.charCodeAt(0) - 0xac00) % 28; jong = j === 0 ? 0 : j === 8 ? 2 : 1; }
+  else if (/[a-zA-Z]/.test(last)) jong = /[lmnr]/i.test(last) ? 1 : 0;
+  const [a, b] = pair === "으로" ? ["으로", "로"] : [pair[0], pair[1]];
+  if (pair === "으로") return word + (jong === 1 ? a : b);
+  return word + (jong ? a : b);
+}
 const api = async (path) => {
   const r = await fetch(path);
   const j = await r.json();
@@ -273,14 +286,15 @@ function renderPlace() {
   $("#placeName").textContent = isPoint ? `${r.full} 내 선택 지점` : r.full;
   const day = s.targetDay === todayStr() ? "오늘" : "내일";
   const hh = (iso) => iso.slice(5, 13).replace("T", " ").replace("-", "/") + "시";
-  const from = s.uv.todayIssued && s.uv.todayIssued !== s.uv.issued && day === "오늘" ? ` (오늘 최대는 ${hh(s.uv.todayIssued)} 발표)` : "";
-  $("#placeSub").innerHTML = `${day}(${s.targetDay.slice(5).replace("-", "/")}) 예보 최대 기준 · 자외선 발표 ${hh(s.uv.issued)}${from}` +
+  const merged = s.uv.todayIssued && s.uv.todayIssued !== s.uv.issued && day === "오늘";
+  const issuedTxt = merged ? `기상청 ${hh(s.uv.todayIssued)} 발표 <small>(최신 ${s.uv.issued.slice(11, 13)}시)</small>` : `기상청 ${hh(s.uv.issued)} 발표`;
+  $("#placeSub").innerHTML = `${day}(${s.targetDay.slice(5).replace("-", "/")}) 예보 최대 기준 · ${issuedTxt}` +
     (s.fallbackFrom ? `<br><span class="badge">기상청 결측 → 인접 ${esc(s.fallbackFrom)} 자료로 대체</span>` : "") +
     (s.kmaRegion && !s.fallbackFrom ? `<br><span class="badge">자외선지수: 기상청 ${esc(s.kmaRegion)} 발표값</span>` : "");
   if (state.address?.text) $("#placeSub").innerHTML += `<div class="place-addr">📍 ${esc(state.address.text)} <small>(디지털트윈국토)</small></div>`;
   const w = state.weather;
   $("#wxBox").innerHTML = w
-    ? `<b>${w.tmpMax != null ? Math.round(w.tmpMax) + "°" : "-"}</b> / ${w.tmpMin != null ? Math.round(w.tmpMin) + "°" : "-"}<br>${esc(w.sky)}${w.pty && w.pty !== "없음" ? " · " + esc(w.pty) : ""}`
+    ? `<span class="wx-t"><b>${w.tmpMax != null ? Math.round(w.tmpMax) + "°" : "-"}</b> / ${w.tmpMin != null ? Math.round(w.tmpMin) + "°" : "-"}</span><br>${esc(w.sky)}${w.pty && w.pty !== "없음" ? " · " + esc(w.pty) : ""}`
     : "";
   renderTodayWx();
 }
@@ -558,8 +572,8 @@ function renderEnv() {
       <div class="big plain" style="color:${plainTone(a.final)}">${pl.word}</div>
       <div class="sub">오늘 예보 최대 <b>${v}</b> · 평년 <b>${(+n.mean).toFixed(1)}</b> (차이 <b>${signed(a.diff)}</b>)<br><small>평년 = 지난 ${n.years}년 같은 시기 실제 관측 평균</small></div>`;
     $("#anoDetail").innerHTML = `
-      <p class="ano-say">${pl.emoji} <b>${esc(s.region.name)}</b>의 오늘 자외선지수 예보 최대 <b>${v}</b>은(는)
-        평년(지난 ${n.years}년 같은 시기 ${md(s.targetDay)} 앞뒤 ${a.window}일, 실제 관측 <b>${n.n}일</b> 평균 <b>${(+n.mean).toFixed(1)}</b>)과의 차이가 <b>${signed(a.diff)}</b>로, <b style="color:${plainTone(a.final)}">${pl.word}</b>.
+      <p class="ano-say">${pl.emoji} <b>${esc(s.region.name)}</b>의 오늘 자외선지수 예보 최대 <b>${v}</b>${josa(v, "은는").slice(String(v).length)}
+        평년(지난 ${n.years}년 같은 시기 ${md(s.targetDay)} 앞뒤 ${a.window}일, 실제 관측 <b>${n.n}일</b> 평균 <b>${(+n.mean).toFixed(1)}</b>)과의 차이가 <b>${signed(a.diff)}</b>${josa(signed(a.diff), "으로").slice(String(signed(a.diff)).length)}, <b style="color:${plainTone(a.final)}">${pl.word}</b>.
         ${a.final === "normal" || a.final === "discordant" ? "" : `과거 ${n.n}일 중 <b>${a.final === "high" ? Math.max(1, 100 - below) : Math.max(1, below)}%</b>만 이보다 ${a.final === "high" ? "높았어요" : "낮았어요"}.`}</p>
       ${normalGauge({ value: v, mean: n.mean, q1: n.q1, q3: n.q3, lower: n.lower, upper: n.upper, d: 1 })}
       <ul class="ano-facts">
@@ -708,7 +722,7 @@ function renderAltSrc() {
   const hiking = state.activity === "hiking";
   let h = "";
   if (a.kind === "loading") h = '<span class="loading">선택 지점 고도 확인 중…</span>';
-  else if (a.kind === "auto") h = `<span class="tagi">자동</span> 지도에서 고른 지점의 고도 ${state.elevation}m <small>(${esc(state.elevSource || "고도 API")})</small>`;
+  else if (a.kind === "auto") h = `<span class="tagi">자동</span> 지도에서 고른 지점의 고도 ${state.elevation}m <small>(출처: ${/Open-Meteo/i.test(state.elevSource || "") ? "Open-Meteo 고도 자료" : esc(state.elevSource || "고도 API")})</small>`;
   else if (a.kind === "mountain") h = `<span class="tagi">산 정상</span> ${esc(a.name)} ${a.height}m <small>(산림청 산정보)</small>` +
     (state.elevation != null ? ` <button class="link-btn" id="altBack">지도 위치 고도로 되돌리기</button>` : "");
   else if (a.kind === "manual") h = `<span class="tagi">직접 입력</span>` + (state.elevation != null ? ` <button class="link-btn" id="altBack">지도 위치 고도(${state.elevation}m)로 되돌리기</button>` : "");
@@ -838,7 +852,7 @@ function renderAgeTips() {
   const g = AGE_GROUPS.find((x) => x.id === state.ageGroup);
   const a = ACTIVITIES.find((x) => x.id === state.activity);
   document.querySelectorAll("#ageChips button, #ageChips2 button").forEach((b) => b.classList.toggle("on", b.dataset.id === g.id));
-  const extra = a.id !== "daily" ? `<li class="combo"><b>${esc(a.name)}</b>을(를) 할 때: ${esc(a.tips[0])}</li>` : "";
+  const extra = a.id !== "daily" ? `<li class="combo"><b>${esc(a.name)}</b>${josa(a.name, "을를").slice(a.name.length)} 할 때: ${esc(a.tips[0])}</li>` : "";
   $("#ageTips").innerHTML = `<div class="sub-h">${esc(g.name)}(${g.range}) 예방수칙</div>
     <ul class="tips">${g.tips.map((t) => `<li>${esc(t)}</li>`).join("")}${extra}</ul>
     <p class="src">출처: ${esc(g.src)}</p>
@@ -878,14 +892,14 @@ async function renderAgeStats() {
     box.innerHTML = `
       <div class="dz-sum">
         <div><div class="k">${esc(g.name)} 10만 명당</div><div class="n">${rate != null ? rate.toFixed(1) : "-"}<small>명</small></div></div>
-        <div><div class="k">전 연령 10만 명당</div><div class="n">${d.overall}<small>명</small></div></div>
+        <div><div class="k">전 연령 10만 명당</div><div class="n">${f1(d.overall)}<small>명</small></div></div>
         <div><div class="k">전 연령 대비</div><div class="n">${ratio != null ? ratio.toFixed(2) : "-"}<small>배</small></div></div>
       </div>
       <div class="agebars">${d.groups.map((x) => `
         <div class="agebar${g.lows.includes(x.lo) ? " hi" : ""}"><span>${x.label}</span>
           <span class="track" title="진료 ${x.patients.toLocaleString()}명 (남 ${x.m.toLocaleString()} · 여 ${x.f.toLocaleString()}) · 인구 ${x.population.toLocaleString()}명"><i class="r" style="width:${max ? ((x.per100k || 0) / max) * 100 : 0}%"></i></span>
-          <span class="cnt">${x.per100k ?? "-"}</span></div>`).join("")}</div>
-      <p class="dz-note"><b>${esc(info.short)}</b>은(는) 인구 대비 <b>${top.label}</b>에서 진료가 가장 많았습니다.
+          <span class="cnt">${f1(x.per100k)}</span></div>`).join("")}</div>
+      <p class="dz-note"><b>${esc(info.short)}</b>${josa(info.short, "은는").slice(info.short.length)} 인구 대비 <b>${top.label}</b>에서 진료가 가장 많았습니다.
         값 = 연령대 진료인원 ÷ 연령대 인구 × 10만 (전국, 남녀 합계). 막대에 마우스를 올리면 남녀 인원이 보입니다.<br>
         출처: 건강보험심사평가원 질병정보서비스 ${d.year}년 진료인원 ÷ 행정안전부 주민등록인구 ${ym}.
         진료인원은 병원 이용을 반영하므로 실제 발생 규모나 개인의 위험을 뜻하지 않습니다.</p>`;
@@ -1001,7 +1015,7 @@ function renderDose() {
         <div class="k">${r.protected ? `보호 안 하면 ${r.cumRaw.toFixed(1)} SED` : "보호 수단 미적용"}</div></div>
       <div class="num"><div class="k">${skin.name} 예방 참고 기준</div><div class="n">${skin.med}<small> SED</small></div>
         <div class="k">기준의 <b>${Math.round(pct)}%</b></div></div>
-      <div class="num"><div class="k">기준 도달 예상</div><div class="n">${crossT ? fmtClock(crossT) : "-"}</div>
+      <div class="num"><div class="k">기준 도달 예상</div><div class="n">${crossT ? fmtClock(crossT) : `<span class="none">없음</span>`}</div>
         <div class="k">${crossT ? "이 시각 이후 추가 노출 줄이기" : "활동 시간 안에는 도달 안 함"}</div></div>
     </div>
     <div class="why">한낮 최고 지수(${r.peakU.toFixed(1)}) 기준으로 지금 조건에서 <b>${fmtMin(peakMin)}</b>이면 ${skin.name} 기준에 도달합니다.
@@ -1145,8 +1159,8 @@ function regionBars(area, selArea) {
         title="${esc(x.name)} 진료 ${x.patients.toLocaleString()}명 · 인구 ${x.population.toLocaleString()}명 · 누르면 이 지역 선택">
         <span class="nm">${esc(x.name)}</span>
         <span class="track"><i style="width:${(x.per100k / max) * 100}%"></i>${nat != null ? `<s style="left:${nat}%"></s>` : ""}</span>
-        <span class="cnt">${x.per100k}</span></button>`).join("")}</div>
-    <div class="rg-cap"><span><i class="rg-k"></i>전국 평균 ${area.national.per100k}명</span><span>막대를 누르면 그 지역으로 이동</span></div>`;
+        <span class="cnt">${f1(x.per100k)}</span></button>`).join("")}</div>
+    <div class="rg-cap"><span><i class="rg-k"></i>전국 평균 ${f1(area.national.per100k)}명</span><span>막대를 누르면 그 지역으로 이동</span></div>`;
 }
 
 async function loadDiseaseArea(code) {
@@ -1169,8 +1183,8 @@ async function renderDisease() {
     box.innerHTML = `
       <p style="margin:10px 0 0;font-size:12.5px;color:var(--ink-2)"><b>${esc(area.name)}</b> (${code}) · ${esc(info.type)} — ${esc(info.why)}</p>
       <div class="dz-sum">
-        <div><div class="k">${esc(r.name)} 인구 10만 명당</div><div class="n">${row.per100k ?? "-"}<small>명</small></div></div>
-        <div><div class="k">전국 인구 10만 명당</div><div class="n">${area.national.per100k}<small>명</small></div></div>
+        <div><div class="k">${esc(r.name)} 인구 10만 명당</div><div class="n">${f1(row.per100k)}<small>명</small></div></div>
+        <div><div class="k">전국 인구 10만 명당</div><div class="n">${f1(area.national.per100k)}<small>명</small></div></div>
         <div><div class="k">전국 대비</div><div class="n">${ratio ? ratio.toFixed(2) : "-"}<small>배</small></div></div>
       </div>
       ${regionBars(area, r.areaNo)}
