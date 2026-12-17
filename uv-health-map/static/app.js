@@ -278,14 +278,22 @@ function renderPlace() {
 // ------------------------------------------------------------------ 지도 오른쪽 아래: 오늘의 날씨 + 옷차림 한마디
 // 옷차림은 흔히 쓰는 '기온별 옷차림' 구간(하루 최고·최저 기온의 평균 기준)을 참고한 생활 안내이며 건강 판정이 아님
 const CLOTHES = [
-  { min: 28, wear: "민소매나 반팔, 반바지 같은 가벼운", mood: "무더운" },
-  { min: 23, wear: "반팔이나 얇은 셔츠, 면바지", mood: "더운" },
-  { min: 20, wear: "얇은 긴팔이나 가디건, 면바지", mood: "포근한" },
-  { min: 17, wear: "얇은 니트나 맨투맨, 가디건", mood: "선선한" },
-  { min: 12, wear: "가벼운 재킷이나 가디건", mood: "쌀쌀한" },
-  { min: 9, wear: "재킷이나 트렌치코트, 니트", mood: "꽤 쌀쌀한" },
-  { min: 5, wear: "코트에 니트, 내복", mood: "추운" },
-  { min: -99, wear: "패딩이나 두꺼운 코트, 목도리와 장갑", mood: "매우 추운" },
+  { min: 28, wear: "민소매나 반팔, 반바지 같은 가벼운", mood: "무더운",
+    items: [["🎽", "민소매"], ["👕", "반팔"], ["🩳", "반바지"], ["🩴", "샌들"]] },
+  { min: 23, wear: "반팔이나 얇은 셔츠, 면바지", mood: "더운",
+    items: [["👕", "반팔"], ["👔", "얇은 셔츠"], ["👖", "면바지"], ["👟", "운동화"]] },
+  { min: 20, wear: "얇은 긴팔이나 가디건, 면바지", mood: "포근한",
+    items: [["👔", "얇은 긴팔"], ["🧶", "가디건"], ["👖", "면바지"], ["👟", "운동화"]] },
+  { min: 17, wear: "얇은 니트나 맨투맨, 가디건", mood: "선선한",
+    items: [["🧶", "얇은 니트"], ["👕", "맨투맨"], ["👖", "긴바지"], ["👟", "운동화"]] },
+  { min: 12, wear: "가벼운 재킷이나 가디건", mood: "쌀쌀한",
+    items: [["🧥", "가벼운 재킷"], ["🧶", "가디건"], ["👖", "청바지"], ["👟", "운동화"]] },
+  { min: 9, wear: "재킷이나 트렌치코트, 니트", mood: "꽤 쌀쌀한",
+    items: [["🧥", "트렌치코트"], ["🧶", "니트"], ["👖", "긴바지"], ["👞", "구두·운동화"]] },
+  { min: 5, wear: "코트에 니트, 내복", mood: "추운",
+    items: [["🧥", "코트"], ["🧶", "니트"], ["🩲", "내복"], ["👖", "기모 바지"]] },
+  { min: -99, wear: "패딩이나 두꺼운 코트, 목도리와 장갑", mood: "매우 추운",
+    items: [["🧥", "패딩"], ["🧣", "목도리"], ["🧤", "장갑"], ["🥾", "방한화"]] },
 ];
 function skyIcon(sky, pty) {
   if (pty && pty !== "없음" && pty !== "-") return /눈/.test(pty) ? "🌨️" : "🌧️";
@@ -314,7 +322,7 @@ function renderTodayWx() {
   const tips = [];
   const wet = pty && pty !== "없음" && pty !== "-";
   const skyWord = wet ? `${pty} 소식이 있는` : { 맑음: "맑고", 구름많음: "구름이 많고", 흐림: "흐리고" }[sky] || "";
-  let line = c ? `오늘은 ${skyWord} ${c.mood} 날이에요. ${c.wear} 차림을 추천해요.` : `오늘 날씨: ${esc(sky || "-")}`;
+  const line = c ? `오늘은 ${skyWord} ${c.mood} 날이에요.` : `오늘 날씨: ${esc(sky || "-")}`;
   if (wet || +(now.pop ?? w.pop) >= 60) tips.push("☂️ 우산을 챙기세요");
   if (hi != null && lo != null && hi - lo >= 10) tips.push("🧥 일교차가 커요, 겉옷을 하나 더");
   if (now.wind != null && now.wind >= 7) tips.push("💨 바람이 강해 더 춥게 느껴질 수 있어요");
@@ -329,9 +337,28 @@ function renderTodayWx() {
     </div>
     ${todayUvHtml(s)}
     <p class="tw-line">${line}</p>
+    ${c ? wearHtml(c, { wet, wind: now.wind, snow: w.snow?.likelyOnGround, uvi: s.uv?.todayMax, base }) : ""}
     ${tips.length ? `<ul class="tw-tips">${tips.map((t) => `<li>${t}</li>`).join("")}</ul>` : ""}
     <div class="tw-src">기상청 단기예보·자외선지수 예보 · 옷차림은 흔히 쓰는 기온별 기준을 참고한 안내</div>`;
 }
+// 오늘의 옷차림: 평소엔 접어 두고, 버튼을 누르면 그림으로 펼침
+function wearHtml(c, o) {
+  const extra = [];
+  if (o.wet) extra.push(["☂️", "우산"]);
+  if (o.uvi >= 3) extra.push(["🧢", "모자"], ["🕶️", "선글라스"], ["🧴", "자외선차단제"]);
+  else if (o.snow) extra.push(["🕶️", "선글라스 (눈 반사광)"]);
+  if (o.wind != null && o.wind >= 7 && !c.items.some((x) => x[1] === "목도리")) extra.push(["🧣", "목도리"]);
+  const card = ([ico, nm]) => `<li><span class="wr-ico" aria-hidden="true">${ico}</span><span class="wr-nm">${esc(nm)}</span></li>`;
+  return `<details class="tw-wear"${state.wearOpen ? " open" : ""}>
+      <summary><span class="wr-show">👕 오늘의 옷차림 보기</span><span class="wr-hide">옷차림 숨기기</span></summary>
+      <p class="wr-say">${o.base != null ? `평균 기온 약 ${Math.round(o.base)}° · ` : ""}${esc(c.wear)} 차림을 추천해요.</p>
+      <ul class="wr-grid">${c.items.map(card).join("")}</ul>
+      ${extra.length ? `<div class="wr-sub">함께 챙기면 좋아요</div><ul class="wr-grid sm">${extra.map(card).join("")}</ul>` : ""}
+    </details>`;
+}
+document.addEventListener("toggle", (e) => {
+  if (e.target.classList?.contains("tw-wear")) state.wearOpen = e.target.open;
+}, true);
 // 오늘의 자외선 예보 (기상청 자외선지수 예보, 3시간 간격)
 function todayUvHtml(s) {
   const uv = s.uv || {};
