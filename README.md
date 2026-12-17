@@ -6,6 +6,9 @@
 
 **https://team1-p-project.onrender.com/**
 
+<img src="docs/qr/website-qr-card.png" alt="웹사이트 QR 코드: 휴대폰 카메라로 찍으면 https://team1-p-project.onrender.com/ 이 열립니다" width="260">
+
+- 휴대폰 카메라로 위 QR 코드를 찍으면 웹사이트가 바로 열립니다. 발표 슬라이드용 QR 이미지는 [`docs/qr/`](docs/qr/) 폴더에 있습니다.
 - 별도 설치나 로그인 없이 브라우저에서 바로 볼 수 있습니다.
 - 무료 서버(Render)를 써서, 한동안 접속이 없으면 서버가 쉬고 있습니다. **처음 열 때 30초~1분 정도 걸릴 수 있습니다.** 화면이 뜰 때까지 잠시 기다려 주세요.
 
