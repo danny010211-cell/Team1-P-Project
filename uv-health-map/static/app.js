@@ -26,6 +26,15 @@ const state = {
 };
 
 const levelOf = (uvi) => UV_LEVELS.find((l) => uvi >= l.min && uvi <= l.max) || UV_LEVELS[0];
+// 지도용: 같은 단계 안에서도 지수 1점마다 옅은 색 → 짙은 색 (ink = 숫자 글자색)
+const UV_SHADES = [
+  { bg: "#a8dcb5", ink: "#1d4a2c" }, { bg: "#3a9d5d", ink: "#fff" }, { bg: "#1f6b3a", ink: "#fff" },   // 낮음 0·1·2
+  { bg: "#f4d774", ink: "#5a4300" }, { bg: "#d4a20f", ink: "#fff" }, { bg: "#9c7300", ink: "#fff" },   // 보통 3·4·5
+  { bg: "#f0a06a", ink: "#5a2a08" }, { bg: "#c4550f", ink: "#fff" },                                   // 높음 6·7
+  { bg: "#ec7b73", ink: "#fff" }, { bg: "#d1352b", ink: "#fff" }, { bg: "#9a1f18", ink: "#fff" },      // 매우높음 8·9·10
+  { bg: "#b48ad0", ink: "#fff" }, { bg: "#7b3fa0", ink: "#fff" }, { bg: "#4b2069", ink: "#fff" },      // 위험 11·12·13+
+];
+const uviShade = (uvi) => UV_SHADES[Math.max(0, Math.min(UV_SHADES.length - 1, Math.round(uvi)))];
 const ANO_COLORS = { very_low: "#2f6bb0", low: "#7fa7d6", normal: "#9aa3ad", high: "#f08a5d", very_high: "#c0392b", none: "#c9ced4" };
 // 관측 이상 탐지 최종 판정 → 색 (uv_obs.py: normal/high/low/discordant/undetermined)
 const OBS_TONE = { normal: "#9aa3ad", high: "#c0392b", low: "#2f6bb0", discordant: "#d68a2e", undetermined: "#c9ced4" };
@@ -90,7 +99,8 @@ function regionPinHtml(item) {
   if (item.error) return { html: `<div class="uv-pin err"><span class="v">-</span><small>${r.name}</small></div>` };
   if (state.layer === "absolute") {
     const v = item.absolute.uvi;
-    return { color: levelOf(v).color, html: v, sub: r.name };
+    const sh = uviShade(v);
+    return { color: sh.bg, ink: sh.ink, html: v, sub: r.name };
   }
   if (state.layer === "anomaly") {
     const a = item.anomaly;
@@ -154,7 +164,7 @@ function drawRegions() {
     const sel = state.selected && state.selected.region.areaNo === item.region.areaNo ? " sel" : "";
     const fb = item.fallbackFrom && state.layer !== "disease" ? "*" : "";
     const html = p.color
-      ? `<div class="uv-pin z${size}${sel}" style="background:${p.color};width:${size}px;height:${size}px"><span class="v">${p.html}${fb}</span><small>${esc(p.sub)}</small></div>`
+      ? `<div class="uv-pin z${size}${sel}" style="background:${p.color};color:${p.ink || "#fff"};width:${size}px;height:${size}px"><span class="v">${p.html}${fb}</span><small>${esc(p.sub)}</small></div>`
       : p.html.replace('class="uv-pin', `style="width:${size}px;height:${size}px" class="uv-pin z${size}`);
     const at = map.layerPointToLatLng(shown[k]);
     if (Math.hypot(shown[k].x - real[k].x, shown[k].y - real[k].y) > size * 0.45) {
