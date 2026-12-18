@@ -12,6 +12,11 @@
 - 별도 설치나 로그인 없이 브라우저에서 바로 볼 수 있습니다.
 - 무료 서버(Render)를 써서, 한동안 접속이 없으면 서버가 쉬고 있습니다. **처음 열 때 30초~1분 정도 걸릴 수 있습니다.** 화면이 뜰 때까지 잠시 기다려 주세요.
 
+## 📄 소논문 최종본 다운로드
+
+- **Word 파일(.docx):** [소논문_자외선건강지도_최종.docx 내려받기](https://github.com/danny010211-cell/Team1-P-Project/raw/main/docs/%EC%86%8C%EB%85%BC%EB%AC%B8_%EC%9E%90%EC%99%B8%EC%84%A0%EA%B1%B4%EA%B0%95%EC%A7%80%EB%8F%84_%EC%B5%9C%EC%A2%85.docx) (약 8.7MB, 누르면 바로 내려받아집니다)
+- **웹에서 바로 읽기:** [docs/소논문_자외선건강지도_최종.md](docs/소논문_자외선건강지도_최종.md)
+
 ## 프로젝트 소개
 
 공공데이터 API로 지역별 자외선 환경을 분석하고, 그 결과를 개인의 활동·연령·피부 유형에 맞춘 예방 정보로 바꿔 보여 주는 웹서비스입니다. 서비스 설계의 근거가 되는 네 가지 가설을 실제 관측자료와 진료 통계로 검증하였습니다.
@@ -40,7 +45,8 @@
 
 | 자료 | 위치 |
 |---|---|
-| 소논문 최종본 | [docs/소논문_자외선건강지도_v7.hwpx](docs/소논문_자외선건강지도_v7.hwpx) |
+| 소논문 최종본 | [docs/소논문_자외선건강지도_최종.docx](docs/소논문_자외선건강지도_최종.docx) ([바로 내려받기](https://github.com/danny010211-cell/Team1-P-Project/raw/main/docs/%EC%86%8C%EB%85%BC%EB%AC%B8_%EC%9E%90%EC%99%B8%EC%84%A0%EA%B1%B4%EA%B0%95%EC%A7%80%EB%8F%84_%EC%B5%9C%EC%A2%85.docx), [웹에서 읽기](docs/소논문_자외선건강지도_최종.md)) |
+| 소논문 이전 버전(한글) | [docs/소논문_자외선건강지도_v7.hwpx](docs/소논문_자외선건강지도_v7.hwpx) |
 | 소논문 수정 내역 | [docs/소논문_v4_수정내용.md](docs/소논문_v4_수정내용.md) |
 | 가설 검증 코드·결과 | [uv-health-map/analysis/hypotheses/](uv-health-map/analysis/hypotheses/) |
 | 웹사이트 코드와 실행 방법 | [uv-health-map/](uv-health-map/) ([README](uv-health-map/README.md)) |
