@@ -129,6 +129,16 @@ class RealData(unittest.TestCase):
         if not os.path.exists(uv_obs.DAILY_CSV):
             raise unittest.SkipTest("data/uv_obs_daily.csv 없음 (tools/build_obs_daily.py 실행 필요)")
         cls.store = uv_obs.ObsStore.from_csv(stations=uv_obs.load_stations())
+        # 옛 JavaScript 결과는 이상값(지수 15 초과) 필터 이전 것이라, 비교할 때만 필터를 끈 저장소를 씀
+        cls.raw_store = uv_obs.ObsStore.from_csv(stations=uv_obs.load_stations(), plausibility=False)
+
+    def test_real_impossible_values_never_judged_high(self):
+        n = 0
+        for (sid, var, iso), row in self.store.rows.items():
+            if var == "UVI" and row["observed_value"] is not None and row["observed_value"] > uv_obs.UVI_MAX_PLAUSIBLE:
+                self.assertEqual(self.store.detect(sid, var, iso)["final_result"], "undetermined")
+                n += 1
+        self.assertGreater(n, 0)
 
     def test_matches_javascript_results(self):
         path = os.path.join(HERE, "fixtures", "js_results_sample.csv")
@@ -136,7 +146,7 @@ class RealData(unittest.TestCase):
         with open(path, encoding="utf-8") as f:
             expected = list(csv.DictReader(f))
         for r in expected:
-            p = self.store.detect(r["station_id"], r["uv_variable"], r["date"])
+            p = self.raw_store.detect(r["station_id"], r["uv_variable"], r["date"])
             with self.subTest(station=r["station_id"], var=r["uv_variable"], date=r["date"]):
                 for k in ("z_score_result", "iqr_result", "final_result", "baseline_period", "undetermined_reason"):
                     self.assertEqual(p[k], r[k])
@@ -160,6 +170,36 @@ class RealData(unittest.TestCase):
         self.assertEqual(len(uv_obs.REGION_STATION), 17)
         for area, (sid, _note) in uv_obs.REGION_STATION.items():
             self.assertIn((sid, "UVI"), self.store.series, area)
+
+
+class Plausibility(unittest.TestCase):
+    """자외선지수 15 초과(물리적으로 불가능) 날은 판정·평년 계산에서 제외"""
+
+    def store(self, bad_iso="2020-06-15", bad=33.4):
+        rows = make_rows("900", "UVI", 2016, "2020-12-31", lambda iso: bad if iso == bad_iso else 6.0 + (int(iso[8:10]) % 3) * 0.3)
+        rows += make_rows("900", "UV-B", 2016, "2020-12-31", lambda iso: 0.5)
+        return uv_obs.ObsStore(rows)
+
+    def test_impossible_uvi_is_suspect_not_high(self):
+        r = self.store().detect("900", "UVI", "2020-06-15")
+        self.assertEqual(r["quality_flag"], "suspect")
+        self.assertEqual(r["final_result"], "undetermined")
+        self.assertIn("15", r["undetermined_reason"])
+
+    def test_same_day_other_variables_also_suspect(self):
+        r = self.store().detect("900", "UV-B", "2020-06-15")
+        self.assertEqual(r["quality_flag"], "suspect")
+
+    def test_impossible_value_left_out_of_baseline(self):
+        s = self.store(bad_iso="2019-06-15")
+        b = s.baseline("900", "UVI", "2020-06-15")
+        self.assertNotIn(33.4, b["values"])
+
+    def test_low_absolute_high_note(self):
+        rows = make_rows("901", "UVI", 2016, "2020-12-31", lambda iso: 1.0 + (int(iso[8:10]) % 3) * 0.1)
+        r = uv_obs.ObsStore(rows).detect("901", "UVI", "2020-01-15", value=2.5)
+        self.assertEqual(r["final_result"], "high")
+        self.assertTrue(any("위험하다는 뜻은 아닙니다" in x for x in r["reasons"]))
 
 
 if __name__ == "__main__":

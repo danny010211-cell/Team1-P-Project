@@ -1076,7 +1076,8 @@ function renderSedTable(r) {
 }
 
 function renderDoseMethod(r) {
-  const badge = DOSE.verified ? "" : '<span class="badge">문헌 확인 필요</span>';
+  const EV = DOSE.evidence || {};
+  const tag = (k) => (EV[k] ? `<span class="ev ev-${EV[k][0]}">${esc(EV[k][1])}</span>` : "");
   const spfTxt = r.spf ? `SPF ${r.spf} × ${DOSE.spfEffective.toFixed(2)} → ÷${Math.max(1, r.spf * DOSE.spfEffective).toFixed(1)}` : "차단제 없음";
   $("#doseMethod").innerHTML = `
     <ol class="steps">
@@ -1089,13 +1090,14 @@ function renderDoseMethod(r) {
     </ol>
     <table class="params">
       <tr><th>항목</th><th>값</th><th>근거</th></tr>
-      <tr><td>SED 정의 · 지수 환산</td><td>100 J/m² · 0.025 W/m²</td><td>${esc(DOSE.constSrc)}</td></tr>
-      <tr><td>피부 유형별 기준(MED)</td><td>${r.skin.name} ${r.skin.med} SED</td><td>${esc(DOSE.skinSrc)} ${badge}</td></tr>
-      <tr><td>활동 노출비율</td><td>${esc(r.a.name)} ${r.er}</td><td>${esc(DOSE.exposureSrc)} ${badge}</td></tr>
+      <tr><td>SED 정의 · 지수 환산</td><td>100 J/m² · 0.025 W/m²</td><td>${esc(DOSE.constSrc)} ${tag("constant")}</td></tr>
+      <tr><td>피부 유형별 기준(MED)</td><td>${r.skin.name} ${r.skin.med} SED</td><td>${esc(DOSE.skinSrc)} ${tag("skin")}</td></tr>
+      <tr><td>활동 노출비율</td><td>${esc(r.a.name)} ${r.er}</td><td>${esc(DOSE.exposureSrc)} ${tag("exposure")}</td></tr>
       <tr><td>반사·고도 보정</td><td>×${r.inp.mult.toFixed(2)}</td><td>${esc(WHO_GUIDE_NAME)}</td></tr>
-      <tr><td>그늘 · 차단제 효과</td><td>×0.5 · SPF×1/3</td><td>${esc(DOSE.protectSrc)} ${badge}</td></tr>
-      <tr><td>야외근로자 참고선</td><td>${DOSE.workerLimit} SED</td><td>${esc(DOSE.workerSrc)} ${badge}</td></tr>
-    </table>`;
+      <tr><td>그늘 · 차단제 효과</td><td>×0.5 · SPF×1/3</td><td>${esc(DOSE.protectSrc)} ${tag("protect")}</td></tr>
+      <tr><td>야외근로자 참고선</td><td>${DOSE.workerLimit} SED</td><td>${esc(DOSE.workerSrc)} ${tag("worker")}</td></tr>
+    </table>
+    <p class="src">근거 표시: <span class="ev ev-lit">국제 표준·문헌 값</span> <span class="ev ev-range">문헌 범위에서 고른 값</span> <span class="ev ev-assume">연구팀 가정</span> · 가정이 들어간 값이 있어 결과는 <b>추정치</b>입니다.</p>`;
 }
 
 // ------------------------------------------------------------------ 핵심 기능 3: 건강영향·질환 정보
