@@ -70,6 +70,12 @@ FINAL_LABELS = {
 }
 CAUTION = "통계적으로 드문 값이라는 뜻이며, 건강 위험이나 측정 오류를 뜻하지는 않습니다. 날씨(구름·적설)와 장비 상태를 함께 확인해야 합니다."
 
+# 물리적으로 가능한 최대 자외선지수. 국내 관측 최고는 약 12, 전 세계 극값도 20 안팎이라 15를 넘으면 장비 오류로 봅니다.
+# 이런 날은 같은 날 UV-A·UV-B까지 '의심(suspect)'으로 표시하고 판정과 평년 계산에서 뺍니다. (소논문 전처리와 같은 기준)
+UVI_MAX_PLAUSIBLE = 15.0
+SUSPECT_REASON = f"이 날 관측 자외선지수가 {UVI_MAX_PLAUSIBLE:g}를 넘어 물리적으로 가능한 범위를 벗어났습니다(장비 오류 의심). 판정과 평년 계산에서 뺐습니다."
+LOW_GRADE_NOTE = "평년보다 높지만 절대 수치는 '낮음~보통' 등급입니다. 평소보다 강하다는 뜻일 뿐 위험하다는 뜻은 아닙니다."
+
 _MISSING = {-999.0, -99.9, -99.0, -9999.0}
 _HEADER = re.compile(r"#\s*YYMMDDHHMI\s+STN\s+UVB\s+UVA\s+EUV\s+UV-B\s+UV-A\s+TEMP1\s+TEMP2")
 _ORDER = ("TM", "STN", "UVB", "UVA", "EUV", "UVI_B", "UVI_A", "TEMP1", "TEMP2")
@@ -285,15 +291,30 @@ def shift_years(iso, k):
 class ObsStore:
     """관측 일자료 보관 + 판정. station|variable 별 날짜순 시계열을 이분 탐색으로 씁니다."""
 
-    def __init__(self, rows=(), stations=None):
+    def __init__(self, rows=(), stations=None, plausibility=True):
         self.stations = stations or {}
+        self.plausibility = plausibility  # False: 이상값 필터 없이 원래 알고리즘만(옛 JavaScript 결과와 비교하는 테스트용)
         self.rows = {}  # (station, variable, date) → row
         self.series = {}  # (station, variable) → ([day], [date], [value])
         self.add_rows(rows)
 
     def add_rows(self, rows):
         changed = set()
+        rows = list(rows)
+        if not hasattr(self, "suspect_days"):
+            self.suspect_days = set()
+        new_bad = {(r["station_id"], r["date"]) for r in rows
+                   if self.plausibility and r["variable"] == "UVI" and r["quality_flag"] == "ok" and r["observed_value"] is not None
+                   and r["observed_value"] > UVI_MAX_PLAUSIBLE}
+        self.suspect_days |= new_bad
+        if new_bad:  # 이미 들어 있는 같은 날 자료도 의심으로 바꿈
+            for key, r in list(self.rows.items()):
+                if (key[0], key[2]) in new_bad and r["quality_flag"] == "ok":
+                    self.rows[key] = dict(r, quality_flag="suspect")
+                    changed.add((key[0], key[1]))
         for r in rows:
+            if (r["station_id"], r["date"]) in self.suspect_days and r["quality_flag"] == "ok":
+                r = dict(r, quality_flag="suspect")
             key = (r["station_id"], r["variable"], r["date"])
             prev = self.rows.get(key)
             if prev and prev["quality_flag"] == "ok" and r["quality_flag"] != "ok":
@@ -312,7 +333,7 @@ class ObsStore:
             self.series[sv] = ([i[0] for i in items], [i[1] for i in items], [i[2] for i in items])
 
     @classmethod
-    def from_csv(cls, path=DAILY_CSV, stations=None):
+    def from_csv(cls, path=DAILY_CSV, stations=None, plausibility=True):
         rows = []
         names = {}
         with open(path, encoding="utf-8") as f:
@@ -324,7 +345,7 @@ class ObsStore:
                 rows.append({"date": r["date"], "station_id": sid, "variable": r["variable"],
                              "observed_value": float(v) if v not in ("", None) else None,
                              "quality_flag": r["quality_flag"]})
-        store = cls(rows, stations)
+        store = cls(rows, stations, plausibility)
         store.names = names
         return store
 
@@ -426,7 +447,8 @@ class ObsStore:
             "used_fallback": b["used_fallback"], "undetermined_reason": "", "reasons": [],
         }
         if observed is None:
-            out["undetermined_reason"] = (f"이 날 관측값이 계산에 쓸 수 없는 상태입니다({row['quality_flag']})." if row
+            out["undetermined_reason"] = (SUSPECT_REASON if row and row["quality_flag"] == "suspect" else
+                                          f"이 날 관측값이 계산에 쓸 수 없는 상태입니다({row['quality_flag']})." if row
                                           else "이 날 관측값이 없습니다.")
             out["reasons"].append(out["undetermined_reason"])
         elif not b["sufficient"]:
@@ -468,6 +490,9 @@ def _explain(r, meta):
                  f"(Q1 {_fmt(r['historical_q1'], d)}, Q3 {_fmt(r['historical_q3'], d)}) → {METHOD_LABELS[r['iqr_result']]}.")
     if r["final_result"] == "discordant":
         lines.append('두 방법의 결과가 달라 "방법 간 불일치"로 표시했습니다. 한 방법만 이례적이라고 본 경우입니다.')
+    if r["final_result"] in ("high", "discordant") and r["uv_variable"] == "UVI" and r["observed_value"] is not None \
+            and r["observed_value"] < 5.5 and (r["z_score"] or 0) > 0:
+        lines.append(LOW_GRADE_NOTE)
     if r["final_result"] in ("high", "low", "discordant"):
         lines.append(CAUTION)
     return lines

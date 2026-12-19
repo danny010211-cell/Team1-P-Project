@@ -226,6 +226,14 @@ window.DOSE = {
   workerLimit: 1.0,
   workerSrc: "ICNIRP Guidelines on limits of exposure to UV radiation (2004)",
   verified: false,
+  // 항목별 근거 수준: 화면의 '근거' 칸에 그대로 표시 (문헌 값 / 문헌 범위에서 고른 값 / 연구팀 가정)
+  evidence: {
+    constant: ["lit", "국제 표준 정의"],
+    skin: ["range", "문헌 범위의 하한(보수적)"],
+    exposure: ["assume", "연구팀 가정 · 선량계 연구 범위의 대표값"],
+    protect: ["range", "문헌 근거의 대략값"],
+    worker: ["range", "문헌 한계를 SED로 환산"],
+  },
 };
 
 // 질환 통계에서 보여줄 상병 (심평원 질병정보서비스)
